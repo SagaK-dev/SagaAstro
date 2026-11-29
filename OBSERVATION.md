@@ -1,0 +1,28 @@
+# Experimental observation sessions
+
+Install requirements-video.txt. Run:
+
+    python -m sagaastro.observe --file sample.mp4 --session session-001
+    python -m sagaastro.observe --camera 0 --session session-002 --preview
+    python -m sagaastro.observe --file sample.mp4 --session session-003 --db profiles.sqlite3 --profile UUID
+
+New directory only. Contains session.json (including precise site coordinates if
+entered), analysis.jsonl, events/*/manifest.json and decoded unannotated PNGs,
+summary.json. Missing summary or manifest denotes incomplete output. No source
+file is deleted. Git SHA, sensor exposure UTC, device loss and science validity
+are not established. Do not commit or share session data inadvertently.
+
+Capture producer uses bounded frame count and per-frame byte limit. Recorded
+input backpressures; live input drops newest and counts queue losses. Driver
+calls may block; timeout is not guaranteed termination. Analysis, PNG encoding,
+archive writes and preview share consumer thread. No separate writer yet.
+A frame gap/shape change resets background and active tracks. Mutual unique
+centroid matches only; ambiguity closes affected identities. Single-frame
+components remain candidates. Trigger is any positive component; groups can
+contain multiple tracks. Ring and session limits count encoded PNG bytes, not
+whole-process RAM or all disk bytes. Pre/post counts are processed frames, not
+seconds. Output is decoded imagery, not sensor RAW or original bitstream.
+
+Profile application: background_threshold (floor 1), targets.meteors,
+storage.raw_video. Other fields snapshotted but not applied. CLI selects camera
+and output path explicitly. No automatic reconnect, network or camera settings.

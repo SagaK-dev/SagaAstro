@@ -1,0 +1,153 @@
+"""Experimental observation sessions. Explicit local input and output."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from dataclasses import asdict
+from time import monotonic
+from copy import deepcopy
+
+from . import __version__
+from .capture import LocalCapture,_cv2
+from .config import defaults,validate,utc_now
+from .detection import TransientDetector
+from .events import EventRecorder,EvidenceFrame,write_json
+from .pipeline import CaptureWorker
+from .store import Store
+from .tracking import Tracker
+
+def profile_snapshot(db_path,profile_id):
+    if profile_id is None:
+        return dict(profile_id=None,revision=None,config=defaults(),source="DEFAULTS_NOT_MEASURED")
+    if not db_path or not Path(db_path).is_file():
+        raise ValueError("existing profile database required")
+    record=Store(db_path).get(profile_id)
+    if record["deleted"]: raise ValueError("profile archived")
+    return dict(profile_id=profile_id,revision=record["revision"],
+                schema_version=record["schema_version"],config=record["config"],
+                source="STORED_PROFILE_UNVERIFIED")
+
+def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
+            queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None):
+    if limit is not None and (type(limit) is not int or limit<1):
+        raise ValueError("frame limit must be positive")
+    if type(source) is int and not preview and limit is None:
+        raise ValueError("headless camera requires frame limit")
+    cv=_cv2()
+    import numpy as np
+    snapshot=profile_snapshot(None,None) if snapshot is None else deepcopy(snapshot)
+    config=validate(snapshot["config"])
+    snapshot["config"]=config
+    if config["targets"]["meteors"] is False:
+        raise ValueError("profile disables meteor candidate analysis")
+    if config["storage"]["raw_video"] is False:
+        raise ValueError("profile disables unannotated image preservation")
+    delta=config["detection"]["background_threshold"]
+    detector=TransientDetector(min_delta=15.0 if delta is None else max(1.0,delta))
+    tracker=Tracker()
+    live=type(source) is int
+    source_hash=None
+    if not live and capture_factory is None:
+        path=Path(source).resolve(strict=True)
+        if not path.is_file(): raise ValueError("source must be a regular file")
+        with path.open("rb") as f:
+            source_hash=hashlib.file_digest(f,"sha256").hexdigest()
+        source=path
+    root=Path(directory)
+    root.mkdir(parents=True,exist_ok=False)
+    recorder=EventRecorder(root/"events",pre=pre,post=post,session_bytes=session_bytes)
+    worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
+                         capacity=queue_capacity,live=live)
+    write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),
+        software_version=__version__,git_sha=None,opencv=cv.__version__,numpy=np.__version__,
+        source_kind="injected_test_source" if capture_factory else ("camera" if live else "recorded"),
+        source_sha256_at_start=source_hash,source_integrity_during_run="NOT_ESTABLISHED",
+        profile_snapshot=snapshot,applied_profile_fields=["detection.background_threshold",
+        "targets.meteors","storage.raw_video"],
+        effective_parameters=dict(history=5,min_delta=detector.min_delta,sigma=6,
+            min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
+            pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes),
+        scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
+    count=components=0
+    previous=previous_shape=None
+    reason="ERROR_OR_INTERRUPTED"
+    start=monotonic()
+    try:
+        with (root/"analysis.jsonl").open("x",encoding="utf-8") as log:
+            with worker:
+                for frame in worker:
+                    shape=tuple(frame.image.shape)
+                    gap=previous is not None and (frame.index!=previous+1 or shape!=previous_shape)
+                    if gap: detector.history.clear()
+                    detection=detector.process(frame.image)
+                    linking=tracker.step(frame.index,detection.blobs,discontinuity=gap)
+                    row=dict(type="frame",index=frame.index,arrival_utc=frame.arrival_utc,
+                             arrival_monotonic_ns=frame.arrival_monotonic_ns,
+                             media_position_ms=frame.media_position_ms,exposure_utc=None,
+                             timing_status=frame.timing_status,discontinuity=gap,
+                             detection=asdict(detection),tracking=linking)
+                    log.write(json.dumps(row,allow_nan=False)+"\n")
+                    ok,encoded=cv.imencode(".png",frame.image)
+                    if not ok: raise OSError("PNG encoding failed")
+                    recorder.accept(EvidenceFrame(frame.index,encoded.tobytes(),
+                        dict(arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
+                             timing_status=frame.timing_status)),bool(detection.blobs),discontinuity=gap)
+                    count+=1
+                    components+=len(detection.blobs)
+                    previous,previous_shape=frame.index,shape
+                    if preview:
+                        display=frame.image.copy()
+                        for a in linking["assignments"]:
+                            blob=detection.blobs[a["component"]]
+                            xy=(round(blob.x),round(blob.y))
+                            cv.circle(display,xy,8,(0,255,255),1)
+                            cv.putText(display,str(a["track_id"]),xy,cv.FONT_HERSHEY_SIMPLEX,.5,(0,255,255),1)
+                        cv.imshow("SagaAstro candidates - Q to stop",display)
+                        if cv.waitKey(1)&255 in (ord("q"),27):
+                            reason="USER_STOP"
+                            break
+                    if limit is not None and count>=limit:
+                        reason="FRAME_LIMIT"
+                        break
+                else:
+                    reason="EOF_OR_DECODE_FAILURE"
+            # Do not hide a producer failure merely because consumer hit its limit.
+            if worker.error is not None: raise RuntimeError("capture worker failed") from worker.error
+            log.write(json.dumps(dict(type="final_tracks",tracks=tracker.finish()),allow_nan=False)+"\n")
+        recorder.finish(reason)
+    except BaseException:
+        try: recorder.finish("ERROR_OR_INTERRUPTED")
+        except Exception: pass
+        raise
+    finally:
+        if preview: cv.destroyAllWindows()
+    elapsed=monotonic()-start
+    summary=dict(termination=reason,processed_frames=count,pixel_components=components,
+        host_processing_fps=count/elapsed if elapsed>0 else None,
+        capture=worker.stats(),archive=recorder.stats(),device_losses="NOT_ESTABLISHED",
+        scientific_status="NOT_ESTABLISHED")
+    write_json(root/"summary.json",summary)
+    return summary
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    modes=parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--file",type=Path)
+    modes.add_argument("--camera",type=int)
+    parser.add_argument("--session",type=Path,required=True,help="new local directory; may contain site data")
+    parser.add_argument("--db",type=Path)
+    parser.add_argument("--profile",help="profile UUID")
+    parser.add_argument("--preview",action="store_true")
+    parser.add_argument("--max-frames",type=int)
+    parser.add_argument("--pre-frames",type=int,default=5)
+    parser.add_argument("--post-frames",type=int,default=5)
+    args=parser.parse_args()
+    try:
+        result=observe(args.file if args.file is not None else args.camera,args.session,
+            snapshot=profile_snapshot(args.db,args.profile),preview=args.preview,limit=args.max_frames,
+            pre=args.pre_frames,post=args.post_frames)
+    except (OSError,ValueError,RuntimeError,KeyError) as error:
+        parser.exit(1,f"Observation error: {error}\n")
+    print(json.dumps(result,indent=2))
+
+if __name__=="__main__": main()

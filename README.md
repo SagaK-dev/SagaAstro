@@ -42,3 +42,9 @@ The detector accepts decoded uint8 grayscale/BGR frames only. The CLI records
 host arrival time and backend media position separately. It is a synchronous
 prototype, not a real-time performance guarantee. Output is new JSONL, not
 raw clips. Dependency ranges are provisional; lockfiles and license audit pending.
+
+## Observation sessions (experimental)
+
+`python -m sagaastro.observe --file sample.mp4 --session session-001`
+
+See OBSERVATION.md for limits, local archive, tracking and profile snapshots.

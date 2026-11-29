@@ -18,3 +18,5 @@ Errno 9 at os.fsync on a read-only descriptor (jobs 141360871182 and
 temporary file read-write before syncing. New CI pending.
 M2 adds four mocked capture tests and five synthetic detector tests.
 No real meteor, actual camera, GUI, calibration, or latency benchmark was run.
+
+Baseline e0b6c12, run 46267805750: nine jobs succeeded, all three video jobs ran 32 tests. M2.2–5 adds mock producer, association, archive and synthetic session tests. Latest CI pending; real devices and recordings NOT_RUN.
