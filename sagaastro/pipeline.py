@@ -71,6 +71,9 @@ class CaptureWorker:
                 frame=self.queue.get(timeout=.05)
             except Empty:
                 if self.done.is_set():
+                    # Producer may have enqueued the last frame after get timed out.
+                    if not self.queue.empty():
+                        continue
                     if self.error is not None:
                         raise RuntimeError("capture worker failed") from self.error
                     return

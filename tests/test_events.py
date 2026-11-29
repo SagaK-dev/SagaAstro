@@ -44,3 +44,12 @@ class EventTests(unittest.TestCase):
         self.assertEqual(r.stats()["png_bytes"],5)
         self.assertEqual(r.stats()["suppressed_triggers"],1)
         self.assertEqual(self.manifests()[0]["termination"],"LIMIT_TRUNCATED")
+
+    def test_reserve_trigger_before_pre_roll(self):
+        r=EventRecorder(self.root,pre=2,post=0,session_bytes=5)
+        r.accept(frame(0),False)
+        r.accept(frame(1),True)
+        m=self.manifests()[0]
+        self.assertTrue(m["trigger_saved"])
+        self.assertEqual(m["pre_frames_saved"],0)
+        self.assertEqual([row["frame"] for row in m["frames"]],[1])

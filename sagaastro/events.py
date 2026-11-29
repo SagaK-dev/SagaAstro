@@ -38,7 +38,7 @@ class EventRecorder:
         self.last_index=None
 
     def _begin(self,frame):
-        if self.event_count>=self.max_events or self.saved_bytes>=self.session_bytes:
+        if self.event_count>=self.max_events or self.saved_bytes+len(frame.png)>self.session_bytes:
             self.suppressed+=1
             return
         path=self.root/("event-"+uuid4().hex)
@@ -46,7 +46,14 @@ class EventRecorder:
         self.event_count+=1
         self.active=dict(path=path,rows=[],trigger=frame.index,remaining=self.post,
                          pre_available=len(self.ring))
-        for old in self.ring:
+        # Reserve budget for the trigger before retaining the newest pre-roll.
+        available=self.session_bytes-self.saved_bytes-len(frame.png)
+        selected=[]
+        for old in reversed(self.ring):
+            if len(old.png)>available: break
+            selected.append(old)
+            available-=len(old.png)
+        for old in reversed(selected):
             if not self._append(old): return
 
     def _append(self,frame):
@@ -70,6 +77,8 @@ class EventRecorder:
             trigger_frame=a["trigger"],classification="NOT_ESTABLISHED",
             requested_pre_frames=self.pre,requested_post_frames=self.post,
             pre_frames_available=a["pre_available"],
+            pre_frames_saved=sum(i<a["trigger"] for i in indices),
+            trigger_saved=a["trigger"] in indices,
             frame_gaps=sum(max(0,b-a-1) for a,b in zip(indices,indices[1:])),
             termination=reason,frames=a["rows"],decoded_images_only=True))
         self.active=None

@@ -42,6 +42,9 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         raise ValueError("profile disables meteor candidate analysis")
     if config["storage"]["raw_video"] is False:
         raise ValueError("profile disables unannotated image preservation")
+    storage_limit=config["storage"]["max_mb"]
+    if storage_limit is not None:
+        session_bytes=min(session_bytes,storage_limit*1024*1024)
     delta=config["detection"]["background_threshold"]
     detector=TransientDetector(min_delta=15.0 if delta is None else max(1.0,delta))
     tracker=Tracker()
@@ -63,7 +66,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         source_kind="injected_test_source" if capture_factory else ("camera" if live else "recorded"),
         source_sha256_at_start=source_hash,source_integrity_during_run="NOT_ESTABLISHED",
         profile_snapshot=snapshot,applied_profile_fields=["detection.background_threshold",
-        "targets.meteors","storage.raw_video"],
+        "targets.meteors","storage.raw_video","storage.max_mb"],
         effective_parameters=dict(history=5,min_delta=detector.min_delta,sigma=6,
             min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes),
@@ -122,7 +125,16 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     finally:
         if preview: cv.destroyAllWindows()
     elapsed=monotonic()-start
-    summary=dict(termination=reason,processed_frames=count,pixel_components=components,
+    final_hash=None
+    source_integrity="NOT_ESTABLISHED"
+    if source_hash is not None:
+        try:
+            with Path(source).open("rb") as f:
+                final_hash=hashlib.file_digest(f,"sha256").hexdigest()
+            source_integrity="ENDPOINT_HASH_MATCH" if final_hash==source_hash else "ENDPOINT_HASH_MISMATCH"
+        except OSError:
+            source_integrity="FINAL_HASH_UNAVAILABLE"
+    summary=dict(source_sha256_at_end=final_hash,source_integrity=source_integrity,termination=reason,processed_frames=count,pixel_components=components,
         host_processing_fps=count/elapsed if elapsed>0 else None,
         capture=worker.stats(),archive=recorder.stats(),device_losses="NOT_ESTABLISHED",
         scientific_status="NOT_ESTABLISHED")

@@ -10,11 +10,11 @@
 | Validated draft save/resume, JSON exchange, backup and non-destructive recovery | Implemented; new CI pending |
 | Full schema migrations / per-field provenance | NOT_IMPLEMENTED |
 | Local file / camera capture and per-frame positive transient extraction | Experimental CLI, mocked/synthetic tests added; CI pending |
-| M2.2–5 bounded producer, heuristic tracks, PNG evidence and partial profile application | Implemented; latest CI pending |
+| M2.2–5 bounded producer, heuristic tracks, PNG evidence and partial profile application | Implemented; run 46268624089 passed all 9 jobs; review fixes and verifier CI pending |
 | Separate writer, reconnect, integrated GUI, full profile application | NOT_IMPLEMENTED |
 | Astrometry, catalogs, classification, shower inference | NOT_IMPLEMENTED |
 | Scientific validity | NOT_ESTABLISHED |
 | Real hardware / throughput / latency | NOT_RUN |
-| Automated tests | Baseline e0b6c12 run 46267805750: 9/9 successful; new CI pending |
+| Automated tests | M2.2–3 run 46268518705 passed; M2.4–5 run 46268624089 passed 9/9; latest CI pending |
 
 No scientific or hardware performance claim is supported by M0.

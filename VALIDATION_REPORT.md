@@ -20,3 +20,5 @@ M2 adds four mocked capture tests and five synthetic detector tests.
 No real meteor, actual camera, GUI, calibration, or latency benchmark was run.
 
 Baseline e0b6c12, run 46267805750: nine jobs succeeded, all three video jobs ran 32 tests. M2.2–5 adds mock producer, association, archive and synthetic session tests. Latest CI pending; real devices and recordings NOT_RUN.
+
+M2.2–3 run 46268518705 succeeded; M2.4–5 run 46268624089 passed all nine jobs. Review follow-up reserves trigger bytes, drains terminal queue, adds endpoint hashes and an internal consistency verifier. Latest CI pending. Verification is not authentication.

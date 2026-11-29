@@ -42,3 +42,8 @@ class ObserveTests(unittest.TestCase):
             m=json.loads(paths[0].read_text())
             self.assertEqual([r["frame"] for r in m["frames"]],[4,5,6,7])
             self.assertEqual(m["classification"],"NOT_ESTABLISHED")
+            from sagaastro.verify import verify_session
+            self.assertEqual(verify_session(root/"session")["status"],"CONSISTENT")
+            png=paths[0].parent/m["frames"][0]["file"]
+            png.write_bytes(b"changed")
+            self.assertEqual(verify_session(root/"session")["status"],"INCONSISTENT")

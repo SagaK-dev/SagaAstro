@@ -26,3 +26,11 @@ seconds. Output is decoded imagery, not sensor RAW or original bitstream.
 Profile application: background_threshold (floor 1), targets.meteors,
 storage.raw_video. Other fields snapshotted but not applied. CLI selects camera
 and output path explicitly. No automatic reconnect, network or camera settings.
+
+Read-only check: `python -m sagaastro.verify session-001`. Verifies internal
+PNG hashes/lengths, frame log termination and counts, manifest paths and archive
+counts. This is not signature authentication, complete scientific provenance,
+or a security sandbox. New sessions record source endpoint SHA-256; matching
+endpoints do not prove no temporary modification. The profile storage.max_mb
+caps PNG payload only. Trigger evidence gets priority over pre-roll when budget
+is low. Total disk, log growth, and separate writer remain open requirements.
