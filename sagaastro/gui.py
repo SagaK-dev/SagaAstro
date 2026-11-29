@@ -1,10 +1,13 @@
 """Preliminary desktop setup; no camera or network access."""
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog, filedialog
+import sqlite3
 from copy import deepcopy
 
 from .config import FIELDS, defaults, validate, readiness
 from .store import Store, ConflictError
+from .exchange import export_profile, import_profile, backup_database
+from .runtime import inventory
 
 GROUPS = list(FIELDS)
 
@@ -20,6 +23,17 @@ class Editor(tk.Toplevel):
         self.name = tk.StringVar(value=record["name"] if record else "Default")
         ttk.Label(self, text="Profile name (new profiles only)").pack(anchor="w", padx=12)
         ttk.Entry(self, textvariable=self.name, state="readonly" if record else "normal").pack(fill="x", padx=12)
+        self.profile_id = record["profile_id"] if record else None
+        try:
+            draft = store.load_draft(self.profile_id)
+            if draft and messagebox.askyesno("Resume", "Resume saved setup draft?", parent=self):
+                self.config_data = draft["config"]
+                self.step = draft["step"]
+                self.name.set(draft["name"])
+            elif draft and messagebox.askyesno("Discard", "Discard saved draft?", parent=self):
+                store.discard_draft(self.profile_id)
+        except (ValueError, ConflictError, sqlite3.Error) as error:
+            messagebox.showwarning("Draft unavailable", str(error), parent=self)
         self.heading = ttk.Label(self)
         self.heading.pack(anchor="w", padx=12, pady=10)
         self.body = ttk.Frame(self)
@@ -27,7 +41,8 @@ class Editor(tk.Toplevel):
         buttons = ttk.Frame(self)
         buttons.pack(fill="x", padx=12, pady=12)
         for label, action in [("Back", lambda: self.move(-1)), ("Next", lambda: self.move(1)),
-                              ("Save", self.save), ("Cancel", self.destroy)]:
+                              ("Save", self.save), ("Save draft", self.save_draft),
+                              ("Reset section", self.reset_section), ("Cancel", self.destroy)]:
             ttk.Button(buttons, text=label, command=action).pack(side="left", padx=4)
         self.render()
 
@@ -47,6 +62,8 @@ class Editor(tk.Toplevel):
             ttk.Label(self.body, text="Unknown values may be saved. No observation is performed.").pack(anchor="w")
             return
         group = GROUPS[self.step]
+        if group == "runtime":
+            ttk.Button(self.body, text="Local environment inventory", command=self.show_inventory).pack(anchor="w")
         canvas = tk.Canvas(self.body, highlightthickness=0)
         scroll = ttk.Scrollbar(self.body, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=scroll.set)
@@ -97,6 +114,28 @@ class Editor(tk.Toplevel):
         except ValueError as error:
             messagebox.showerror("Invalid input", str(error), parent=self)
 
+    def show_inventory(self):
+        data = inventory(self.store.path.parent)
+        messagebox.showinfo("Local environment (auto-detected)",
+                            "\n".join(f"{k}: {v if v is not None else 'UNKNOWN'}" for k,v in data.items()),
+                            parent=self)
+
+    def reset_section(self):
+        if self.step < 7 and messagebox.askyesno("Reset", "Reset this section to defaults?", parent=self):
+            group = GROUPS[self.step]
+            self.config_data[group] = defaults()[group]
+            self.render()
+
+    def save_draft(self):
+        try:
+            self.collect()
+            self.store.save_draft(self.profile_id, self.name.get(), self.config_data,
+                                  self.step, self.record["revision"] if self.record else None)
+        except (ValueError, ConflictError, KeyError, OSError, sqlite3.Error) as error:
+            messagebox.showerror("Draft not saved", str(error), parent=self)
+            return
+        messagebox.showinfo("Saved", "Local setup draft saved. You can close and resume.", parent=self)
+
     def save(self):
         try:
             self.collect()
@@ -111,6 +150,10 @@ class Editor(tk.Toplevel):
         except Exception as error:
             messagebox.showerror("Database error", str(error), parent=self)
             return
+        try:
+            self.store.discard_draft(self.profile_id)
+        except sqlite3.Error as error:
+            messagebox.showwarning("Profile saved", f"Could not clear old draft: {error}", parent=self)
         self.finished()
         self.destroy()
 
@@ -167,11 +210,57 @@ def run(db_path):
         if profile_id and messagebox.askyesno("Archive", "Hide profile; keep historical revisions?", parent=root):
             store.archive(profile_id)
             refresh()
+    def exchange_action(action):
+        try:
+            if action == "import":
+                path = filedialog.askopenfilename(parent=root, filetypes=[("JSON", "*.json")])
+                if path:
+                    import_profile(store, path)
+                    refresh()
+                return
+            profile_id = selected()
+            if action == "export" and not profile_id:
+                return
+            if not messagebox.askyesno("Privacy", "File may contain precise site coordinates. Save locally?", parent=root):
+                return
+            suffix = ".json" if action == "export" else ".sqlite3"
+            path = filedialog.asksaveasfilename(parent=root, defaultextension=suffix)
+            if path:
+                if action == "export":
+                    export_profile(store, profile_id, path)
+                else:
+                    backup_database(store, path)
+                messagebox.showinfo("Saved", "Created new local file. Existing files are never overwritten.", parent=root)
+        except (OSError, ValueError, KeyError, sqlite3.Error) as error:
+            messagebox.showerror("Operation failed", str(error), parent=root)
+
+    def history():
+        profile_id = selected()
+        if not profile_id:
+            return
+        record = store.get(profile_id)
+        rows = store.history(profile_id)
+        text = "\n".join(f"{r['revision']}: {r['timestamp']} / {r['calibration']}" for r in rows)
+        rev = simpledialog.askinteger("Revision history", text + "\n\nRestore revision (Cancel to close):",
+                                      minvalue=1, maxvalue=record["revision"], parent=root)
+        if rev is not None and messagebox.askyesno("Restore", "Append a new revision from this old one?", parent=root):
+            try:
+                store.restore_revision(profile_id, rev, record["revision"])
+                refresh()
+            except (ValueError, ConflictError, KeyError, sqlite3.Error) as error:
+                messagebox.showerror("Restore failed", str(error), parent=root)
+
     controls = ttk.Frame(root)
     controls.pack(pady=12)
     for label, action in [("New", lambda: Editor(root, store, None, refresh)), ("Edit", edit),
                           ("Duplicate", duplicate), ("Rename", rename), ("Archive", archive)]:
         ttk.Button(controls, text=label, command=action).pack(side="left", padx=3)
+    tools = ttk.Frame(root)
+    tools.pack(pady=(0,12))
+    for label, action in [("Import", lambda: exchange_action("import")),
+                          ("Export", lambda: exchange_action("export")),
+                          ("Backup", lambda: exchange_action("backup")), ("History", history)]:
+        ttk.Button(tools, text=label, command=action).pack(side="left", padx=3)
     refresh()
     if not profiles:
         Editor(root, store, None, refresh)

@@ -20,6 +20,11 @@ class Store:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, SCHEMA_VERSION):
                 raise ValueError(f"unsupported database schema: {version}")
+            if version == 0:
+                tables = {row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+                if tables:
+                    raise ValueError("unrecognized existing database; use a separate recovery path")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS profiles (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL,
@@ -35,6 +40,11 @@ class Store:
                     calibration TEXT NOT NULL,
                     config_json TEXT NOT NULL,
                     PRIMARY KEY(profile_id, revision)
+                );
+                CREATE TABLE IF NOT EXISTS drafts (
+                    draft_key TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL,
+                    payload TEXT NOT NULL
                 );
             """)
             if version == 0:
@@ -134,3 +144,50 @@ class Store:
             return [dict(row) for row in db.execute(
                 "SELECT revision,timestamp,schema_version,software_version,calibration FROM revisions "
                 "WHERE profile_id=? ORDER BY revision", (profile_id,))]
+
+    def save_draft(self, profile_id, name, config, step, expected_revision=None):
+        """One draft per existing profile, plus one independent new-profile draft."""
+        config = validate(config)
+        name = self.name_checked(name)
+        if type(step) is not int or not 0 <= step <= 7:
+            raise ValueError("invalid setup step")
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if profile_id is not None:
+                row = db.execute("SELECT current_revision FROM profiles WHERE id=? AND deleted=0",
+                                 (profile_id,)).fetchone()
+                if row is None or row["current_revision"] != expected_revision:
+                    raise ConflictError("profile changed; reopen before saving a draft")
+            elif expected_revision is not None:
+                raise ValueError("new profile draft cannot have a revision")
+            payload = dict(name=name, config=config, step=step, profile_id=profile_id,
+                           expected_revision=expected_revision)
+            db.execute("INSERT INTO drafts VALUES (?,?,?) ON CONFLICT(draft_key) DO UPDATE SET "
+                       "updated_at=excluded.updated_at,payload=excluded.payload",
+                       (profile_id or "new", utc_now(), json.dumps(payload, allow_nan=False)))
+
+    def load_draft(self, profile_id=None):
+        with self.connection() as db:
+            row = db.execute("SELECT payload FROM drafts WHERE draft_key=?",
+                             (profile_id or "new",)).fetchone()
+        if row is None:
+            return None
+        payload = json.loads(row["payload"])
+        payload["config"] = validate(payload["config"])
+        if payload["profile_id"] != profile_id or type(payload["step"]) is not int or not 0 <= payload["step"] <= 7:
+            raise ValueError("invalid draft")
+        payload["name"] = self.name_checked(payload["name"])
+        if profile_id is not None:
+            current = self.get(profile_id)
+            if current["deleted"] or current["revision"] != payload["expected_revision"]:
+                raise ConflictError("saved draft is stale; discard explicitly or keep for recovery")
+        return payload
+
+    def discard_draft(self, profile_id=None):
+        with self.connection() as db:
+            db.execute("DELETE FROM drafts WHERE draft_key=?", (profile_id or "new",))
+
+    def restore_revision(self, profile_id, revision, expected_revision):
+        """Restore by appending a revision; never replace historic rows."""
+        record = self.get(profile_id, revision)
+        return self.update(profile_id, record["config"], expected_revision)
