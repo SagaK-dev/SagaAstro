@@ -11,7 +11,8 @@
 | Full schema migrations / per-field provenance | NOT_IMPLEMENTED |
 | Local file / camera capture and per-frame positive transient extraction | Experimental CLI, mocked/synthetic tests added; CI pending |
 | M2.2–5 bounded producer, heuristic tracks, PNG evidence and partial profile application | Implemented; run 46268624089 passed all 9 jobs; review fixes and verifier CI pending |
-| Separate writer, reconnect, integrated GUI, full profile application | NOT_IMPLEMENTED |
+| Desktop observation launcher (separate process/preview) | Implemented; GUI smoke NOT_RUN |
+| Separate writer, reconnect, integrated rendering, full profile application | NOT_IMPLEMENTED |
 | Astrometry, catalogs, classification, shower inference | NOT_IMPLEMENTED |
 | Scientific validity | NOT_ESTABLISHED |
 | Real hardware / throughput / latency | NOT_RUN |

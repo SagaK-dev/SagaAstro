@@ -22,3 +22,5 @@ No real meteor, actual camera, GUI, calibration, or latency benchmark was run.
 Baseline e0b6c12, run 46267805750: nine jobs succeeded, all three video jobs ran 32 tests. M2.2–5 adds mock producer, association, archive and synthetic session tests. Latest CI pending; real devices and recordings NOT_RUN.
 
 M2.2–3 run 46268518705 succeeded; M2.4–5 run 46268624089 passed all nine jobs. Review follow-up reserves trigger bytes, drains terminal queue, adds endpoint hashes and an internal consistency verifier. Latest CI pending. Verification is not authentication.
+
+Run 46268624089 video job logs: Ubuntu 141364224238, Windows 141364224407, macOS 141364224475 each ran 50 tests with OK. M2.6 adds command construction tests and generated MJPG encode/decode replay; codec availability is explicit. Real hardware and GUI smoke remain NOT_RUN.

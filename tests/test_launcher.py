@@ -1,0 +1,32 @@
+import tempfile,unittest
+from pathlib import Path
+from uuid import uuid4
+from sagaastro.launcher import observation_command
+
+class LauncherTests(unittest.TestCase):
+    def test_argv_keeps_paths_as_arguments(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            source=root/"video with spaces.avi"
+            source.touch()
+            db=root/"db.sqlite3"
+            db.touch()
+            p=str(uuid4())
+            cmd=observation_command(source,root/"session",db,p,2)
+            self.assertEqual(cmd[cmd.index("--file")+1],str(source.resolve()))
+            self.assertEqual(cmd[cmd.index("--revision")+1],"2")
+            self.assertEqual(cmd[cmd.index("--profile")+1],p)
+    def test_refuse_existing_session(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            db=root/"db.sqlite3"
+            db.touch()
+            with self.assertRaises(FileExistsError):
+                observation_command(0,root,db,str(uuid4()),1)
+    def test_invalid_camera(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            db=root/"db.sqlite3"
+            db.touch()
+            with self.assertRaises(ValueError):
+                observation_command(-1,root/"session",db,str(uuid4()),1)

@@ -34,3 +34,10 @@ or a security sandbox. New sessions record source endpoint SHA-256; matching
 endpoints do not prove no temporary modification. The profile storage.max_mb
 caps PNG payload only. Trigger evidence gets priority over pre-roll when budget
 is low. Total disk, log growth, and separate writer remain open requirements.
+
+The settings GUI now launches an explicit local observation subprocess with the
+selected exact profile revision. Preview is a separate OpenCV window, stopped
+with Q/Esc; settings remain editable and affect future sessions only. Full GUI
+smoke, integrated rendering, automatic reconnect and writer isolation remain
+unverified/not implemented. Generated MJPG AVI replay exercises actual codec
+I/O when available; this is still synthetic, not real meteor footage.

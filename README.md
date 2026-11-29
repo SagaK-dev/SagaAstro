@@ -48,3 +48,7 @@ raw clips. Dependency ranges are provisional; lockfiles and license audit pendin
 `python -m sagaastro.observe --file sample.mp4 --session session-001`
 
 See OBSERVATION.md for limits, local archive, tracking and profile snapshots.
+
+Select a saved profile in the settings window and choose Observe camera or
+Analyze video to launch a local preview subprocess. This launcher is experimental.
+Verify a completed archive with `python -m sagaastro.verify session-001`.

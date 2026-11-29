@@ -16,12 +16,13 @@ from .pipeline import CaptureWorker
 from .store import Store
 from .tracking import Tracker
 
-def profile_snapshot(db_path,profile_id):
+def profile_snapshot(db_path,profile_id,revision=None):
     if profile_id is None:
+        if revision is not None: raise ValueError('revision requires profile')
         return dict(profile_id=None,revision=None,config=defaults(),source="DEFAULTS_NOT_MEASURED")
     if not db_path or not Path(db_path).is_file():
         raise ValueError("existing profile database required")
-    record=Store(db_path).get(profile_id)
+    record=Store(db_path).get(profile_id,revision)
     if record["deleted"]: raise ValueError("profile archived")
     return dict(profile_id=profile_id,revision=record["revision"],
                 schema_version=record["schema_version"],config=record["config"],
@@ -149,6 +150,7 @@ def main():
     parser.add_argument("--session",type=Path,required=True,help="new local directory; may contain site data")
     parser.add_argument("--db",type=Path)
     parser.add_argument("--profile",help="profile UUID")
+    parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
     parser.add_argument("--max-frames",type=int)
     parser.add_argument("--pre-frames",type=int,default=5)
@@ -156,7 +158,7 @@ def main():
     args=parser.parse_args()
     try:
         result=observe(args.file if args.file is not None else args.camera,args.session,
-            snapshot=profile_snapshot(args.db,args.profile),preview=args.preview,limit=args.max_frames,
+            snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames)
     except (OSError,ValueError,RuntimeError,KeyError) as error:
         parser.exit(1,f"Observation error: {error}\n")

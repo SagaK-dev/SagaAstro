@@ -1,7 +1,11 @@
-"""Preliminary desktop setup; no camera or network access."""
+"""Desktop setup and explicit local observation launcher."""
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 import sqlite3
+import subprocess
+from pathlib import Path
+from importlib.util import find_spec
+from .launcher import observation_command
 from copy import deepcopy
 
 from .config import FIELDS, defaults, validate, readiness
@@ -160,14 +164,14 @@ class Editor(tk.Toplevel):
 def run(db_path):
     root = tk.Tk()
     root.title("SagaAstro — configuration foundation")
-    root.geometry("650x400")
+    root.geometry("760x450")
     try:
         store = Store(db_path)
     except Exception as error:
         messagebox.showerror("Cannot open local database", str(error), parent=root)
         root.destroy()
         return
-    ttk.Label(root, text="Observation profiles — acquisition NOT_IMPLEMENTED").pack(pady=12)
+    ttk.Label(root, text="Observation profiles — experimental observation launcher").pack(pady=12)
     box = tk.Listbox(root, exportselection=False)
     box.pack(fill="both", expand=True, padx=12)
     profiles = []
@@ -250,6 +254,65 @@ def run(db_path):
             except (ValueError, ConflictError, KeyError, sqlite3.Error) as error:
                 messagebox.showerror("Restore failed", str(error), parent=root)
 
+    child = None
+    state = tk.StringVar(value="Observation: idle")
+    def poll_child():
+        nonlocal child
+        if child is None:
+            return
+        code=child.poll()
+        if code is None:
+            root.after(250,poll_child)
+            return
+        child=None
+        state.set(f"Observation process exited: {code}. Check summary and verify session.")
+    def launch(camera):
+        nonlocal child
+        if child is not None and child.poll() is None:
+            messagebox.showinfo("Running","Stop the active preview using Q or Esc first.",parent=root)
+            return
+        profile_id=selected()
+        if not profile_id:
+            messagebox.showinfo("Profile","Select an observation profile first.",parent=root)
+            return
+        if not find_spec("cv2") or not find_spec("numpy"):
+            messagebox.showerror("Dependencies","Install requirements-video.txt first.",parent=root)
+            return
+        if camera:
+            source=simpledialog.askinteger("Camera","Local camera index (0–63)",minvalue=0,maxvalue=63,parent=root)
+            if source is None: return
+        else:
+            source=filedialog.askopenfilename(parent=root,filetypes=[("Video","*.mp4 *.avi *.mov *.mkv *.webm *.m4v"),("All files","*")])
+            if not source: return
+        parent=filedialog.askdirectory(parent=root,title="Choose local session parent folder")
+        if not parent: return
+        name=simpledialog.askstring("Session","New folder name (letters, digits, hyphen, underscore)",parent=root)
+        if not name: return
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):
+            messagebox.showerror("Session","Invalid folder name.",parent=root)
+            return
+        if not messagebox.askyesno("Start observation",
+            "Open selected local input and save candidate frames and profile data locally? "
+            "The profile may contain precise coordinates. Stop with Q or Esc in the preview. "
+            "Most profile fields are not yet applied.",parent=root):
+            return
+        try:
+            record=store.get(profile_id)
+            command=observation_command(source,Path(parent)/name,store.path,profile_id,record["revision"])
+            child=subprocess.Popen(command,shell=False)
+        except (OSError,ValueError,KeyError,sqlite3.Error) as error:
+            messagebox.showerror("Start failed",str(error),parent=root)
+            return
+        state.set("Observation running — Q/Esc in preview stops it.")
+        root.after(250,poll_child)
+    def close_root():
+        if child is not None and child.poll() is None:
+            messagebox.showinfo("Observation active","Stop preview using Q/Esc before closing settings.",parent=root)
+            return
+        root.destroy()
+    root.protocol("WM_DELETE_WINDOW",close_root)
+
     controls = ttk.Frame(root)
     controls.pack(pady=12)
     for label, action in [("New", lambda: Editor(root, store, None, refresh)), ("Edit", edit),
@@ -261,6 +324,11 @@ def run(db_path):
                           ("Export", lambda: exchange_action("export")),
                           ("Backup", lambda: exchange_action("backup")), ("History", history)]:
         ttk.Button(tools, text=label, command=action).pack(side="left", padx=3)
+    obs = ttk.Frame(root)
+    obs.pack(pady=(0,8))
+    ttk.Button(obs,text="Observe camera",command=lambda:launch(True)).pack(side="left",padx=3)
+    ttk.Button(obs,text="Analyze video",command=lambda:launch(False)).pack(side="left",padx=3)
+    ttk.Label(root,textvariable=state).pack(pady=4)
     refresh()
     if not profiles:
         Editor(root, store, None, refresh)
