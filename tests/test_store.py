@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -48,7 +49,12 @@ class StoreTests(unittest.TestCase):
             self.store.update(profile, defaults(), 1)
 
     def test_unknown_schema_rejected(self):
-        with sqlite3.connect(self.path) as db:
-            db.execute("PRAGMA user_version=99")
+        with closing(sqlite3.connect(self.path)) as db:
+            with db:
+                db.execute("PRAGMA user_version=99")
+        # On Windows, this rename also proves the connection released its handle.
+        moved = self.path.with_suffix(".moved")
+        self.path.rename(moved)
+        moved.rename(self.path)
         with self.assertRaises(ValueError):
             Store(self.path)
