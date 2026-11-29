@@ -10,3 +10,11 @@ Scientific validation is NOT_ESTABLISHED.
 
 ## M0 baseline audit
 Run 46267201353: Ubuntu and macOS Python 3.11/3.12 passed; Windows 3.11/3.12 failed. Windows 3.12 job 141359709159 log: test_unknown_schema_rejected cleanup WinError 32, unclosed sqlite3 connection. Fix 464d9e2fd23ed87efc3aa80d9f0ae1246955aa5b adds explicit close and rename regression check. M1 tests added for exchange, recovery, draft conflicts, history and inventory; new run pending.
+
+Run 46267388031 (Windows connection fix): success. M1 run 46267561923:
+4/6 jobs passed; Windows 3.11/3.12 failed in three exchange tests with
+Errno 9 at os.fsync on a read-only descriptor (jobs 141360871182 and
+141360871262). Commit c4b9f59c19308622c96da20ecc9aa7790f2f3c37 opens the
+temporary file read-write before syncing. New CI pending.
+M2 adds four mocked capture tests and five synthetic detector tests.
+No real meteor, actual camera, GUI, calibration, or latency benchmark was run.

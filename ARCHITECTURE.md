@@ -22,3 +22,13 @@ Future modules (not implemented):
 
 Camera/lens/site changes currently conservatively invalidate calibration if it
 exists; fine-grained geometric/photometric invalidation remains future work.
+
+## Experimental M2 slice
+LocalCapture opens a user-selected camera index or regular video file and releases
+the backend on context exit. Frame arrival UTC and monotonic clock are distinct
+from unverified media position; exposure UTC is always unknown. A synchronous CLI
+feeds decoded 8-bit frames to a median background / MAD threshold / connected
+component extractor. It writes diagnostic JSONL or previews candidates locally.
+No track identity, sky geometry, calibrated probability, or event completeness
+is claimed. Queues, profile linkage, buffering, reconnect, and performance control
+remain future work.

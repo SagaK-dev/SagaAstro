@@ -26,3 +26,19 @@ See DEVELOPMENT_PLAN.md, REQUIREMENTS.md, ARCHITECTURE.md and STATUS.md.
 Recover a backup without overwriting the original: `python -m sagaastro.recover BACKUP NEW_DB`.
 
 Hardware and scientific validation: NOT_RUN / NOT_ESTABLISHED.
+
+## Experimental local video (M2 prototype)
+```sh
+python -m pip install -r requirements-video.txt
+python -m sagaastro.video --probe 0 1
+python -m sagaastro.video --file sample.mp4 --preview --output candidates.jsonl
+python -m sagaastro.video --camera 0 --preview
+```
+Only explicitly selected local files or camera indices are accepted. The video
+CLI does not yet apply observation profiles or perform temporal track linking.
+Positive transient components are not confirmed meteors. Source exposure
+timestamps, dropped frames and absolute astronomical coordinates are unknown.
+The detector accepts decoded uint8 grayscale/BGR frames only. The CLI records
+host arrival time and backend media position separately. It is a synchronous
+prototype, not a real-time performance guarantee. Output is new JSONL, not
+raw clips. Dependency ranges are provisional; lockfiles and license audit pending.

@@ -1,0 +1,86 @@
+"""Experimental pixel-only positive-transient extraction, not classification."""
+from collections import deque
+from dataclasses import dataclass
+from math import isfinite
+
+@dataclass(frozen=True)
+class Blob:
+    x: float
+    y: float
+    pixels: int
+    length_px: float
+    linearity: float | None
+    peak_difference: float
+
+@dataclass(frozen=True)
+class Detection:
+    status: str
+    blobs: tuple
+    threshold: float | None = None
+    foreground_fraction: float | None = None
+
+class TransientDetector:
+    def __init__(self, history=5, min_delta=15.0, sigma=6.0,
+                 min_pixels=3, global_fraction=0.25):
+        if type(history) is not int or not 3 <= history <= 31:
+            raise ValueError("history must be 3–31")
+        if type(min_pixels) is not int or min_pixels < 1:
+            raise ValueError("min_pixels must be positive")
+        if any(not isfinite(v) or v <= 0 for v in (min_delta, sigma, global_fraction)) or global_fraction > 1:
+            raise ValueError("invalid detector thresholds")
+        import numpy as np
+        import cv2
+        self.np, self.cv = np, cv2
+        self.history = deque(maxlen=history)
+        self.min_delta, self.sigma = min_delta, sigma
+        self.min_pixels, self.global_fraction = min_pixels, global_fraction
+
+    def process(self, image):
+        np, cv = self.np, self.cv
+        if image.dtype != np.uint8:
+            raise ValueError("experimental detector accepts 8-bit decoded frames only")
+        if image.ndim == 3 and image.shape[2] == 3:
+            image = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
+        if image.ndim != 2 or not image.size:
+            raise ValueError("expected nonempty grayscale or BGR image")
+        gray = image.astype(np.float32)
+        if self.history and self.history[0].shape != gray.shape:
+            self.history.clear()
+        if len(self.history) < self.history.maxlen:
+            self.history.append(gray)
+            return Detection("WARMUP", ())
+        bg = np.median(np.stack(self.history), axis=0)
+        difference = gray-bg
+        median = float(np.median(difference))
+        mad = float(np.median(np.abs(difference-median)))
+        threshold = max(self.min_delta, median + self.sigma*1.4826*mad)
+        mask = difference >= threshold
+        fraction = float(mask.mean())
+        self.history.append(gray)
+        if fraction >= self.global_fraction:
+            # Keep diagnostic state instead of claiming no meteor occurred.
+            return Detection("GLOBAL_CHANGE_UNRESOLVED", (), threshold, fraction)
+        count, labels, stats, centroids = cv.connectedComponentsWithStats(
+            mask.astype(np.uint8), connectivity=8)
+        blobs = []
+        for label in range(1,count):
+            left, top, width, height, area = map(int,stats[label])
+            if area < self.min_pixels:
+                continue
+            local = labels[top:top+height,left:left+width] == label
+            ys, xs = np.nonzero(local)
+            points = np.column_stack((xs,ys)).astype(float)
+            centered = points-points.mean(axis=0)
+            if area > 1:
+                _, singular, axes = np.linalg.svd(centered, full_matrices=False)
+                total = float(np.sum(singular**2))
+                linearity = float(singular[0]**2/total) if total else None
+                projected = centered @ axes[0]
+                length = float(projected.max()-projected.min())
+            else:
+                linearity, length = None, 0.0
+            x,y = map(float,centroids[label])
+            peak = float(difference[top:top+height,left:left+width][local].max())
+            blobs.append(Blob(x,y,area,length,linearity,peak))
+        return Detection("PIXEL_CANDIDATES" if blobs else "NO_THRESHOLD_COMPONENT",
+                         tuple(blobs), threshold, fraction)
