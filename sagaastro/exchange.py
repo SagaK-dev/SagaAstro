@@ -22,7 +22,8 @@ def _publish_new(target, writer):
     os.close(fd)
     try:
         writer(Path(tmp))
-        with open(tmp, "rb") as handle:
+        with open(tmp, "r+b") as handle:
+            # Windows FlushFileBuffers requires a writable handle.
             os.fsync(handle.fileno())
         os.link(tmp, target)
     finally:
