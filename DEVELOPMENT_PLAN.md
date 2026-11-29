@@ -1,17 +1,24 @@
-# Development plan
+# Development plan — evidence gates
 
-Stages are gated by evidence, not dates. M0 is currently a draft.
+Baseline e0b6c12, run 46267805750: 9/9 jobs successful, 32 tests per video job.
+Real hardware and scientific validation remain unestablished.
 
-| Stage | Scope | Acceptance gate |
+| Stage | Deliverable | Acceptance gate |
 |---|---|---|
-| M0 | Requirements, architecture, typed nullable config, profile revisions, preliminary setup | Unit CI green; GUI smoke tests; documented unknowns |
-| M1 | Complete wizard, draft resume, device/environment discovery, provenance, backup/import/export/migration | Invalid/corrupt inputs, rollback, recovery and profile switching tests |
-| M2 | Live/recorded capture, bounded queues, timestamp quality, basic pixel candidates and event storage | Synthetic fixtures, disconnect/drop tests and real recorded replay |
-| M3 | Optical models, WCS/plate solving, UTC and coordinate transforms | Independent reference cases, real sky images, residual/uncertainty report |
-| M4 | Versioned local catalogs, search, overlay, identification | Prediction vs observed-match tests; catalog rights/source review |
-| M5 | Track features, classification and shower radiant association | Labeled real data; precision/recall/F1, false positives per hour, uncertainty |
-| M6 | Full GUI, history/reanalysis, security, benchmarks and package | Real device runs, 1080p/30 FPS and latency measured, packaging smoke tests |
+| M0 | Settings and preliminary GUI | Cross-platform CI and GUI smoke |
+| M1 | Complete setup, recovery, discovery, provenance | Migration, corruption, device and privacy tests |
+| M2.1 | Local capture, pixel extraction | Mock/synthetic and real replay |
+| M2.2 | Bounded producer, backpressure, drop accounting | Overflow, exception, stop and memory tests |
+| M2.3 | Conservative tracks and IDs | Unique, ambiguous, gap and limit tests |
+| M2.4 | Pre/post frame archive with hashes | Exact windows, truncation, integrity and no overwrite |
+| M2.5 | Profile snapshot and effective parameters | Edits do not change historical snapshot |
+| M2.6 | GUI integration, separate writer, reconnect, real replay | Camera, labeled recordings, fault and GUI tests |
+| M3.1 | Time and coordinate transforms | Independent references, uncertainty and IERS provenance |
+| M3.2 | Optical projection models | Roundtrip and independent geometric tests |
+| M3.3 | Plate solving and residuals | Real sky images, withheld-star validation |
+| M4 | Catalog search and observed matching | Versioned licensed data and prediction/match distinction |
+| M5 | False positives and shower association | Real labeled data, precision/recall/F1 and false positives/hour |
+| M6 | Desktop release and benchmarks | Hardware FPS/latency, soak, packaging and security tests |
 
-M0 does not establish any scientific result. Use NOT_RUN for missing tests and
-NOT_ESTABLISHED for unsupported conclusions. A real observation requires
-traceable input, timing, calibration and analysis configuration.
+No stage is complete solely because implementation exists. Keep draft until
+acceptance gates are met. No automatic deletion or external data transfer.
