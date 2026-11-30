@@ -4,6 +4,8 @@ Raw here means uncompressed decoded pixels, not sensor RAW. The worker owns
 its image copy. Ring memory budget is independent of the on-disk PNG budget.
 """
 from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from itertools import chain,islice
 from time import perf_counter
 from .events import EventRecorder,EvidenceFrame
 
@@ -14,7 +16,12 @@ class RawFrame:
     metadata:dict
 
 class DeferredRecorder(EventRecorder):
-    def __init__(self,directory,*,encoder,ring_bytes=32*1024*1024,**kwargs):
+    def __init__(self,directory,*,encoder,ring_bytes=32*1024*1024,encode_workers=1,**kwargs):
+        if type(encode_workers) is not int or not 1<=encode_workers<=4:
+            raise ValueError('encode_workers must be 1–4')
+        self.encode_workers=encode_workers
+        self.parallel_batches=0
+        self.max_batch_size=0
         super().__init__(directory,ring_bytes=ring_bytes,**kwargs)
         self.encoder=encoder
         self.encode_seconds=0.
@@ -31,6 +38,24 @@ class DeferredRecorder(EventRecorder):
         self.encoded_frames+=1
         return EvidenceFrame(frame.index,png,frame.metadata)
 
+    def _encode_ordered(self,frames):
+        if self.encode_workers==1:
+            for frame in frames:yield self._encode(frame)
+            return
+        iterator=iter(frames)
+        while batch:=list(islice(iterator,self.encode_workers)):
+            if len(batch)==1:
+                yield self._encode(batch[0]);continue
+            start=perf_counter()
+            with ThreadPoolExecutor(max_workers=len(batch),thread_name_prefix='sagaastro-png') as pool:
+                payloads=list(pool.map(self.encoder,(f.image for f in batch)))
+            self.encode_seconds+=perf_counter()-start
+            self.encoded_frames+=len(batch)
+            self.parallel_batches+=1
+            self.max_batch_size=max(self.max_batch_size,len(batch))
+            if any(not p for p in payloads):raise ValueError('empty encoded frame')
+            for f,p in zip(batch,payloads):yield EvidenceFrame(f.index,p,f.metadata)
+
     def accept_raw(self,index,image,metadata,trigger,*,discontinuity=False):
         if type(index) is not int or index<0 or (self.last_index is not None and index<=self.last_index):
             raise ValueError("invalid evidence frame index")
@@ -46,10 +71,13 @@ class DeferredRecorder(EventRecorder):
             if self.event_count>=self.max_events or self.saved_bytes>=self.session_bytes:
                 self.suppressed+=1
             else:
-                encoded=self._encode(frame)
-                # Generator limits temporary encoded pre-roll to the frames
-                # selected by the parent's trigger-first disk budget.
-                self._begin(encoded,(self._encode(old) for old in reversed(self.ring)))
+                # Trigger is always first; remaining results are yielded newest-first.
+                # At most workers-1 speculative encodes beyond the byte-budget boundary.
+                batch=self._encode_ordered(chain((frame,),reversed(self.ring)))
+                try:
+                    encoded=next(batch)
+                    self._begin(encoded,batch)
+                finally:batch.close()
         if self.active is not None:
             if len(self.active["rows"])>=self.max_event_frames or self.saved_bytes>=self.session_bytes:
                 self.finish("LIMIT_TRUNCATED")
@@ -79,5 +107,7 @@ class DeferredRecorder(EventRecorder):
                       peak_ring_decoded_bytes=self.peak_ring_bytes,
                       ring_budget_bytes=self.ring_bytes,ring_byte_evictions=self.evicted_by_bytes,
                       encoded_frames=self.encoded_frames,accepted_frames=self.accepted_frames,
-                      archive_policy="DEFERRED_PNG_V1",encode_seconds=self.encode_seconds)
+                      archive_policy="DEFERRED_PNG_V1",encode_seconds=self.encode_seconds,
+                      encode_workers=self.encode_workers,parallel_batches=self.parallel_batches,
+                      max_parallel_batch_size=self.max_batch_size)
         return result

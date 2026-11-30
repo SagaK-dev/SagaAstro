@@ -1,5 +1,6 @@
 """Bounded asynchronous PNG archive, with explicit backpressure and failure."""
-from queue import Queue, Full
+from queue import Full
+from .queue_metrics import MeasuredQueue
 from threading import Thread, Event
 from time import monotonic,perf_counter
 from .events import EvidenceFrame
@@ -11,7 +12,7 @@ class ArchiveWorker:
         if type(max_frame_bytes) is not int or not 0<max_frame_bytes<=64*1024*1024:
             raise ValueError("invalid archive frame byte limit")
         self.recorder,self.encoder=recorder,encoder
-        self.queue=Queue(capacity)
+        self.queue=MeasuredQueue(capacity)
         self.timeout,self.max_frame_bytes=timeout,max_frame_bytes
         self.done=Event()
         self.error=None
@@ -95,4 +96,4 @@ class ArchiveWorker:
         return dict(base,submitted_frames=self.submitted,
                     written_frames=self.written,archive_queue_drops=0,
                     encode_seconds=self.encode_seconds,record_seconds=self.record_seconds,
-                    submit_queue_wait_seconds=self.submit_wait_seconds)
+                    submit_queue_wait_seconds=self.submit_wait_seconds,queue_metrics=self.queue.metrics())

@@ -1,5 +1,6 @@
 """Bounded capture producer. Device-side drops are not observable."""
-from queue import Queue, Empty, Full
+from queue import Empty, Full
+from .queue_metrics import MeasuredQueue
 from threading import Thread, Event
 from dataclasses import replace
 from time import monotonic,perf_counter
@@ -18,7 +19,7 @@ class CaptureWorker:
         self.reconnects=self.generation=0
         self.factory,self.live,self.timeout=factory,live,timeout
         self.max_frame_bytes=max_frame_bytes
-        self.queue=Queue(capacity)
+        self.queue=MeasuredQueue(capacity)
         self.stop,self.done=Event(),Event()
         self.error=None
         self.read_count=self.enqueued=self.dropped=self.stop_discards=0
@@ -115,4 +116,4 @@ class CaptureWorker:
                     unconsumed=self.queue.qsize(),termination=self.reason,
                     reconnect_attempts_used=self.reconnects,read_seconds=self.read_seconds,
                     recorded_queue_wait_seconds=self.recorded_queue_wait_seconds,
-                    device_dropped_frames=None,worker_stopped=not self.thread.is_alive())
+                    queue_metrics=self.queue.metrics(),device_dropped_frames=None,worker_stopped=not self.thread.is_alive())
