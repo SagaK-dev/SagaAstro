@@ -32,3 +32,5 @@ M3 tests cover J2000 JD, approximate GMST sanity, coordinate roundtrip, angular-
 M2.6 commit 229f98c run 46367708817 completed successfully (9/9 jobs). Manual known-correspondence alignment adds synthetic rotation recovery, wrong withheld input, overlap, degeneracy and reflection tests. No real star matching or independent validation.
 
 M3.2 distortion/intrinsics run 46368670185 and point-source/catalog/matching run 46368876874 each completed successfully (12/12). Triangle and integrated plate diagnostics, overlay, context checks and local synthetic image/csv replay added; latest CI pending. No actual star catalog or independent measured sky image used.
+
+Baseline 54cd006 run 46369382420 12/12, 109 tests per combined astronomy/video job. f8a9fc4 run 46370794523 12/12; 9c27800 run 46371027352 12/12. Added session track diagnostic, interval evaluation and separate user review; subsequent CI pending. No actual Gaia/MDC catalogs, real labeled meteors, independent ephemeris comparison or scientific calibration used.

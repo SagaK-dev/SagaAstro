@@ -60,3 +60,30 @@ def event_metrics(truth,predictions,*,reviewed_intervals,gate_iou=.3):
                 gate_iou=gate_iou,method="MAX_CARDINALITY_INTERVAL_IOU",
                 ground_truth_quality="CALLER_SUPPLIED_NOT_VERIFIED",
                 independent_evaluation="NOT_ESTABLISHED")
+
+
+def main():
+    import argparse,json
+    from pathlib import Path
+    from hashlib import sha256
+    from .events import write_json
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("input",type=Path)
+    p.add_argument("output",type=Path)
+    p.add_argument("--gate-iou",type=float,default=.3)
+    a=p.parse_args()
+    try:
+        with a.input.open("rb") as f: data=f.read(4*1024*1024+1)
+        if len(data)>4*1024*1024: raise ValueError("evaluation input too large")
+        obj=json.loads(data)
+        keys={"dataset_id","timebase","label_source","truth","predictions","reviewed_intervals"}
+        if not isinstance(obj,dict) or set(obj)!=keys: raise ValueError("invalid evaluation envelope")
+        if any(not isinstance(obj[k],str) or not obj[k].strip() for k in ("dataset_id","timebase","label_source")):
+            raise ValueError("dataset ID, timebase and label source required")
+        result=event_metrics(obj["truth"],obj["predictions"],reviewed_intervals=obj["reviewed_intervals"],gate_iou=a.gate_iou)
+        result.update(format_version=1,input_sha256=sha256(data).hexdigest(),
+                      dataset_id=obj["dataset_id"],timebase=obj["timebase"],label_source=obj["label_source"])
+        write_json(a.output,result)
+    except (OSError,ValueError,TypeError,KeyError) as e: p.exit(1,f"Evaluation failed: {e}\n")
+
+if __name__=="__main__": main()

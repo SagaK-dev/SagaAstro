@@ -73,3 +73,26 @@ def active_showers(showers,solar_longitude_deg):
                            comparison_status="APPARENT_RADIANT_REQUIRED",
                            membership="NOT_ESTABLISHED"))
     return result
+
+
+def main():
+    import argparse
+    from .events import write_json
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--catalog",required=True,type=Path)
+    p.add_argument("--manifest",required=True,type=Path)
+    p.add_argument("--solar-longitude",required=True,type=float,help="geocentric mean ecliptic J2000 degrees")
+    p.add_argument("--output",required=True,type=Path)
+    a=p.parse_args()
+    try:
+        rows,meta=load_showers(a.catalog,a.manifest)
+        if not isfinite(a.solar_longitude) or not 0<=a.solar_longitude<360:
+            raise ValueError("solar longitude outside [0,360)")
+        report=dict(format_version=1,catalog=meta,solar_longitude_deg=a.solar_longitude,
+                    solar_frame=SOLAR_FRAME,active=active_showers(rows,a.solar_longitude),
+                    solar_longitude_source="CALLER_SUPPLIED_UNVERIFIED",
+                    apparent_radiants="NOT_ESTABLISHED",membership="NOT_ESTABLISHED")
+        write_json(a.output,report)
+    except (OSError,ValueError,TypeError,KeyError) as e: p.exit(1,f"Shower query failed: {e}\n")
+
+if __name__=="__main__": main()

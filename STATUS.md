@@ -8,9 +8,11 @@
 | M3.2 ideal/restricted distorted optical models and fixed-attitude intrinsics | Implemented prototype; synthetic tests |
 | M3.3 manual and RANSAC attitude fit, withheld diagnostics, bounded triangle hypotheses | Prototype; no VALID calibration; all-sky solving NOT_IMPLEMENTED |
 | M4 local declared-provenance catalog, point sources, predicted/associated diagnostic overlay | Prototype; actual catalog licensing and real-sky identification NOT_ESTABLISHED |
-| Real meteor classification and shower association | NOT_IMPLEMENTED |
+| M4 local Gaia import, approximate proper motion, offline IERS-A and solar-system predictions | Prototype; run 46370794523 12/12; actual catalog/rights and independent accuracy open |
+| M5 great-circle geometry, shower activity, track diagnostic and evaluation | Prototype; geometry run 46371027352 12/12; latest integration CI pending |
+| Automatic physical classification, apparent-radiant correction and confirmed shower membership | NOT_IMPLEMENTED / NOT_ESTABLISHED |
 | Real hardware, GUI smoke, long duration, performance, independent scientific validation | NOT_RUN / NOT_ESTABLISHED |
 
 CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job); c8f4d80 run 46368670185 12/12; 7d197cb run 46368876874 12/12. Subsequent changes require their own CI. Latest PR description records checked run IDs.
 
-M4 follow-up: Gaia DR3 local import and proper-motion prototype, offline IERS-A opt-in and built-in solar-system predictions added; CI pending. No real Gaia export or rights clearance.
+No real Gaia export or rights clearance.

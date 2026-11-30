@@ -30,3 +30,8 @@ M3.3 preliminary manual alignment fits fixed-intrinsics attitude with separate w
 
 ## M3.2–M4 implementation slice
 Restricted distortion, known-attitude intrinsic fitting, source extraction, local catalog import/prediction, prior-guided mutual matches, robust training fit, withheld diagnostics and small-subset triangle hypotheses implemented. Next gate: real licensed catalog, current-date IERS quality handling, joint fit with measured optics, independent references and real images, robust all-sky index, session generation binding and calibrated overlay. Continue M4 solar-system/shower catalogs only with provenance and independent comparisons.
+
+## M4–M5 slice
+- M4: local Gaia export and approximate motion, opt-in bundled IERS-A, solar-system prediction implemented. Full all-sky index, actual licensed data, joint fit, astrometric comparison and calibrated live overlay still open.
+- M5: common-frame great-circle diagnostics, circular shower activity/drift, user-supplied apparent radiant comparison, session track context, manual review, event metrics. Automatic false-positive classification and apparent radiant corrections remain open.
+- Next: provenance-pinned real catalog and real image/replay fixtures; evaluate independent ephemerides, build indexed all-sky solver, bind calibrated session geometry/exposure and apparent radiant, implement conservative classification with reviewed data. Then M6 GUI/history/benchmarks/package and real hardware acceptance.

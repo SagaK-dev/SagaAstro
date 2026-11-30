@@ -68,3 +68,12 @@ Manual attitude diagnostic: `python -m sagaastro.align correspondences.json alig
 See PLATE_DIAGNOSTIC.md for local catalog import, source extraction, matching,
 RANSAC residuals and optional diagnostic overlay. No real catalog bundled;
 no validated calibration or blind all-sky solver.
+
+## Solar-system and meteor diagnostics (experimental)
+`python -m sagaastro.sky --utc 2020-03-20T04:00:00Z --longitude 0 --latitude 0 --height 0 --bodies sun moon mars`
+
+For local Gaia DR3 export query example: `python -m sagaastro.gaia --example-query`.
+Create a manifest with the actual export query; use `sagaastro.plate --gaia-dr3`.
+No actual Gaia data is bundled. `--allow-iers-prediction` is opt-in, not
+proof of synchronized acquisition. See METEOR_DIAGNOSTIC.md for track
+diagnostics, local shower activity, manual review and evaluation.
