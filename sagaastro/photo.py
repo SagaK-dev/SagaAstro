@@ -1,0 +1,95 @@
+"""Analyze a local photo independently of temporal video detection."""
+from pathlib import Path
+from dataclasses import asdict
+from hashlib import sha256
+from .photo_input import load_photo,explicit_utc
+from .photo_streaks import extract_streaks
+from .stars import extract_sources
+from .events import write_json
+
+def render(image,points,streaks):
+    import cv2
+    out=cv2.cvtColor(image,cv2.COLOR_GRAY2BGR) if image.ndim==2 else image.copy()
+    def xy(p):return tuple(round(v) for v in p)
+    for p in points:cv2.drawMarker(out,xy((p["x"],p["y"])),(0,255,255),cv2.MARKER_CROSS,9,1)
+    for i,s in enumerate(streaks,1):
+        a,b=map(xy,s["axis_endpoints_xy"])
+        cv2.line(out,a,b,(255,150,0),1)
+        for pt in (a,b):cv2.circle(out,pt,4,(255,150,0),1)
+        cv2.putText(out,f"L{i}?",a,cv2.FONT_HERSHEY_SIMPLEX,.5,(255,150,0),1)
+    cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
+    return out
+
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None):
+    import cv2
+    from .config import validate
+    from .plate import digest_json
+    time=explicit_utc(utc)
+    image,meta=load_photo(source,black=black,white=white)
+    points=extract_sources(image,min_delta=point_delta)
+    rows=[asdict(s) for s in points.pop("sources")]
+    streaks=extract_streaks(image,min_delta=line_delta)
+    overlay=render(image,rows,streaks["candidates"])
+    ok,data=cv2.imencode(".png",overlay)
+    if not ok:raise OSError("overlay encoding failed")
+    png=data.tobytes()
+    context=None
+    if snapshot is not None:
+        cfg=validate(snapshot["config"])
+        context=dict(profile_id=snapshot["profile_id"],revision=snapshot["revision"],config_sha256=digest_json(cfg))
+    root=Path(destination)
+    root.mkdir(parents=True,exist_ok=False)
+    with (root/"overlay.png").open("xb") as f:f.write(png)
+    report=dict(format_version=1,input_kind="STILL_PHOTO",source=meta,profile_context=context,
+                utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
+                point_sources=rows,point_extraction=points,linear_features=streaks,
+                parameters=dict(point_delta=point_delta,line_delta=line_delta),
+                overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
+                motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
+                shower_membership="NOT_ESTABLISHED",calibration_state="NOT_ESTABLISHED",
+                scientific_validity="NOT_ESTABLISHED")
+    write_json(root/"photo-report.json",report)
+    return report
+
+def verify_photo(directory,source=None):
+    from .verify import _json,_regular
+    from hashlib import file_digest
+    root=Path(directory)
+    try:
+        if root.is_symlink() or not root.is_dir():raise ValueError("unsafe photo output root")
+        r=_json(root/"photo-report.json")
+        if r["input_kind"]!="STILL_PHOTO" or r["format_version"]!=1 or r["overlay"]["file"]!="overlay.png":raise ValueError("invalid photo report")
+        p=_regular(root/"overlay.png")
+        if p.stat().st_size!=r["overlay"]["bytes"]:raise ValueError("overlay size mismatch")
+        with p.open("rb") as f:digest=file_digest(f,"sha256").hexdigest()
+        if digest!=r["overlay"]["sha256"]:raise ValueError("overlay hash mismatch")
+        if source is not None:
+            p=Path(source)
+            if p.stat().st_size!=r["source"]["encoded_bytes"]:raise ValueError("source size mismatch")
+            with p.open("rb") as f:digest=file_digest(f,"sha256").hexdigest()
+            if digest!=r["source"]["sha256"]:raise ValueError("source hash mismatch")
+        return dict(status="CONSISTENT",source_checked=source is not None,scientific_validity="NOT_ESTABLISHED")
+    except (OSError,ValueError,KeyError,TypeError) as e:return dict(status="INCONSISTENT",error=str(e),scientific_validity="NOT_ESTABLISHED")
+
+def main():
+    import argparse,json
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("source",type=Path)
+    p.add_argument("destination",type=Path)
+    p.add_argument("--utc");p.add_argument("--black",type=float);p.add_argument("--white",type=float)
+    p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
+    p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
+    p.add_argument("--verify",action="store_true")
+    a=p.parse_args()
+    try:
+        if a.verify:
+            r=verify_photo(a.destination,a.source)
+            print(json.dumps(r,indent=2));return 0 if r["status"]=="CONSISTENT" else 2
+        from .observe import profile_snapshot
+        r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
+                        snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None)
+        print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
+        return 0
+    except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")
+
+if __name__=="__main__":raise SystemExit(main())
