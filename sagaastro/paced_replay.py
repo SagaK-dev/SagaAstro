@@ -8,8 +8,11 @@ from .resource_monitor import ResourceMonitor
 from .events import write_json
 
 def paced_replay(*,width=640,height=480,fps=30,seconds=10,archive_policy="deferred",ring_bytes=32*1024*1024,
-                 queue_capacity=4,archive_queue_capacity=2,encode_workers=1,pattern="sparse"):
+                 queue_capacity=4,archive_queue_capacity=2,encode_workers=1,pattern="sparse",cv_threads=None):
     import numpy as np
+    import cv2
+    if cv_threads is not None and (type(cv_threads) is not int or not 1<=cv_threads<=8):raise ValueError("invalid OpenCV thread limit")
+    previous_threads=cv2.getNumThreads()
     from .observe import observe
     from .verify import verify_session
     if any(type(v) is not int for v in (width,height,fps,seconds)) or not 32<=width<=1920 or not 32<=height<=1080 or not 1<=fps<=60 or not 1<=seconds<=600:
@@ -39,6 +42,15 @@ def paced_replay(*,width=640,height=480,fps=30,seconds=10,archive_policy="deferr
             if late>1/fps:self.late+=1
             self.index+=1
             return Frame(i,image,datetime.now(timezone.utc).isoformat(),monotonic_ns(),None)
+    if cv_threads is not None:cv2.setNumThreads(cv_threads)
+    try:
+        return _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,cv2.getNumThreads())
+    finally:
+        if cv_threads is not None:cv2.setNumThreads(previous_threads)
+
+def _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,effective_cv_threads):
+    from .observe import observe
+    from .verify import verify_session
     with TemporaryDirectory() as temp:
         root=Path(temp);source=Source()
         with ResourceMonitor(root,interval=min(1.,seconds/2)) as monitor:
@@ -56,7 +68,7 @@ def paced_replay(*,width=640,height=480,fps=30,seconds=10,archive_policy="deferr
                     source_frames=total,processed_frames=count,queue_dropped_frames=cap["queue_drops"],
                     source_late_over_period=source.late,max_source_lateness_ms=source.max_late*1000,
                     elapsed_s=elapsed,processed_fps=count/elapsed,archive_policy=archive_policy,
-                    queue_capacity=queue_capacity,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,pattern=pattern,
+                    queue_capacity=queue_capacity,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,pattern=pattern,opencv_threads=effective_cv_threads,
                     input_accounting_complete=(count==total),paced_trial_gate=("PASS" if count==total and source.late==0 else "FAIL"),
                     capture=cap,archive=result["archive"],resources=monitor.report(),
                     integrity=integrity["status"],no_host_queue_drops=cap["queue_drops"]==0,
@@ -74,9 +86,10 @@ def main():
     p.add_argument("--archive-queue",type=int,default=2)
     p.add_argument("--encode-workers",type=int,default=1)
     p.add_argument("--pattern",choices=("sparse","dense","quiet"),default="sparse")
+    p.add_argument("--cv-threads",type=int)
     a=p.parse_args()
     r=paced_replay(width=a.width,height=a.height,fps=a.fps,seconds=a.seconds,archive_policy=a.archive_policy,queue_capacity=a.capture_queue,
-                   archive_queue_capacity=a.archive_queue,encode_workers=a.encode_workers,pattern=a.pattern)
+                   archive_queue_capacity=a.archive_queue,encode_workers=a.encode_workers,pattern=a.pattern,cv_threads=a.cv_threads)
     if a.output:write_json(a.output,r)
     print(json.dumps(r,indent=2,allow_nan=False))
 

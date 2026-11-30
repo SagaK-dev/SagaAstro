@@ -45,3 +45,23 @@ class OwnershipTests(unittest.TestCase):
             for rows in reports:
                 for m in rows:m.pop("event_id")
             self.assertEqual(*reports)
+
+    def test_capture_owns_readonly_copy(self):
+        import numpy as np
+        from sagaastro.capture import Frame
+        from sagaastro.pipeline import CaptureWorker
+        class Source:
+            def __enter__(self):self.i=0;self.image=np.zeros((4,4),dtype=np.uint8);return self
+            def __exit__(self,*args):pass
+            def read(self):
+                if self.i==2:return None
+                self.image[:]=self.i
+                self.i+=1
+                return Frame(self.i,self.image,"test",self.i,None)
+        with CaptureWorker(Source,readonly_frames=True) as worker:
+            frames=list(worker)
+        self.assertFalse(frames[0].image.flags.writeable)
+        self.assertTrue(frames[0].image.flags.owndata)
+        self.assertEqual(int(frames[0].image.max()),0)
+        self.assertEqual(int(frames[1].image.max()),1)
+        self.assertEqual(worker.stats()["owned_copy_bytes"],32)

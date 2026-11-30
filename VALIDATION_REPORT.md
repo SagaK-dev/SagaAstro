@@ -50,3 +50,5 @@ Run 46388815545 benchmark jobs: same-runner 8.503 vs 33.915 detector FPS (3.989x
 Run 46390514734 19/19, 164 combined tests. Run 46390905672 20/20, 167 combined tests and paced 300/300; 46391116411 paced 281/300, 19 drops. Parallel trigger batch, ordered evidence equivalence, exact queue high-water and fixed residence histogram, paced comparison added; CI pending. Manual soak not executed.
 
 46393945693: combined astronomy Ubuntu 141763060456, Windows 141763060523, macOS 141763060616 each 176 tests OK; archive equivalence 141763060334 artifact 15364608376; paced comparison 141763060564 artifact 15363859054. Sparse drops 9/0/0 and dense 29/19/6 over two trials each; no dense trial passed. Manual soak NOT_RUN. Queue/evidence consistency verifier and GUI tuning added, latest CI pending.
+
+11dd202 run 46394892783 unit/video errors: Image mocks lack setflags. Corrected by explicit read-only mode, enabled only on observe's NumPy path; added reuse-buffer/read-only ownership regression. No performance result promoted from failed run.

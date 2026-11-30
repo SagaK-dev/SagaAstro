@@ -79,7 +79,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     else:
         recorder=EventRecorder(root/"events",pre=pre,post=post,ring_bytes=ring_bytes,session_bytes=session_bytes)
     worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
-                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts)
+                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts,readonly_frames=True)
     archive=ArchiveWorker(recorder,encode,capacity=archive_queue_capacity)
     timing=TimingMonitor()
     write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),

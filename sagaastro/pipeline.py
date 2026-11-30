@@ -7,7 +7,9 @@ from time import monotonic,perf_counter
 
 class CaptureWorker:
     def __init__(self, factory, *, capacity=4, live=False, timeout=5,
-                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5):
+                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5,readonly_frames=False):
+        if type(readonly_frames) is not bool:raise ValueError('invalid ownership policy')
+        self.readonly_frames=readonly_frames
         if type(capacity) is not int or not 1<=capacity<=32:
             raise ValueError("capacity must be 1–32")
         if not 0<timeout<=60 or type(max_frame_bytes) is not int or not 0<max_frame_bytes<=64*1024*1024:
@@ -49,7 +51,7 @@ class CaptureWorker:
                             if not 0<frame.image.nbytes<=self.max_frame_bytes:
                                 raise ValueError("frame exceeds byte limit")
                             owned=frame.image.copy()
-                            owned.setflags(write=False)
+                            if self.readonly_frames:owned.setflags(write=False)
                             self.copied_bytes+=owned.nbytes
                             frame=replace(frame,index=index,image=owned,generation=self.generation)
                             if self.live:
@@ -120,4 +122,4 @@ class CaptureWorker:
                     unconsumed=self.queue.qsize(),termination=self.reason,
                     reconnect_attempts_used=self.reconnects,read_seconds=self.read_seconds,
                     recorded_queue_wait_seconds=self.recorded_queue_wait_seconds,
-                    owned_copy_bytes=self.copied_bytes,queue_metrics=self.queue.metrics(),device_dropped_frames=None,worker_stopped=not self.thread.is_alive())
+                    readonly_frames=self.readonly_frames,owned_copy_bytes=self.copied_bytes,queue_metrics=self.queue.metrics(),device_dropped_frames=None,worker_stopped=not self.thread.is_alive())

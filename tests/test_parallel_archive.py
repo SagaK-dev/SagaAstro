@@ -17,6 +17,7 @@ class ParallelTests(unittest.TestCase):
                 for i in range(14):
                     r.accept_raw(i,np.full((32,32,3),i,dtype=np.uint8),{"index":i},i in (5,10))
                 r.finish()
+                r.close()
                 ms=[json.loads(p.read_text()) for p in (root/str(workers)).glob("*/manifest.json")]
                 for m in ms:m.pop("event_id")
                 reports.append(sorted(ms,key=lambda m:m["trigger_frame"]))
@@ -36,6 +37,7 @@ class ParallelTests(unittest.TestCase):
             r.accept_raw(1,np.ones((2,2),dtype=np.uint8),{},True)
             m=json.loads(next(r.root.glob("*/manifest.json")).read_text())
             self.assertEqual([f["frame"] for f in m["frames"]],[0,1])
+            r.close()
     def test_tight_budget_trigger_first(self):
         import numpy as np
         with tempfile.TemporaryDirectory() as temp:
@@ -45,3 +47,4 @@ class ParallelTests(unittest.TestCase):
             self.assertEqual([f["frame"] for f in m["frames"]],[3])
             self.assertTrue(m["trigger_saved"])
             self.assertLessEqual(r.stats()["encoded_frames"],3)
+            r.close()

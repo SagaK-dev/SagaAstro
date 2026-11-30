@@ -29,3 +29,5 @@ Deferred archive run 46390341485 replay job: 1080p dense 26.902 vs 35.489 FPS, s
 Baseline 39f315b run 46391116411 paced trial 281/300, 19 queue drops, Ubuntu 168 tests OK; prior d9f0b7d run 46390905672 20/20, 167 tests, 300/300. New queue instrumentation, parallel batches, paired policy comparison and manual soak definition added; latest CI pending. Stable real-camera 30 FPS NOT_ESTABLISHED.
 
 Run 46391116411 concluded failure (17 success, 3 cancelled macOS jobs; no failed job shown). Run 46393945693 paired comparison completed; combined astronomy jobs each 176 tests OK; dense paced drop gate failed all policies despite fewer drops with buffering. GUI tuning and verifier hardening added, new CI pending. No stable 30 FPS claim.
+
+11dd202 run 46394892783 encountered capture mock compatibility errors; explicit readonly_frames option restores default protocol. New CI pending. Post-roll parallel batching and copy telemetry are experimental.

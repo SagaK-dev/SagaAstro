@@ -32,7 +32,10 @@ def compare_paced(*,width=1920,height=1080,fps=30,seconds=10,repeats=2,patterns=
                 worst_capture_residence_ms=max((r["capture"]["queue_metrics"]["max_residence_ms"] or 0) for r in trials),
                 worst_archive_residence_ms=max((r["archive"]["queue_metrics"]["max_residence_ms"] or 0) for r in trials),
                 sampled_peak_rss_bytes=max(rss) if rss else None,
-                min_processed_fps=min(r["processed_fps"] for r in trials)))
+                min_processed_fps=min(r["processed_fps"] for r in trials),
+                post_parallel_batches=sum(r.get("archive",{}).get("post_parallel_batches",0) for r in trials),
+                shared_image_bytes=sum(r.get("archive",{}).get("shared_image_bytes",0) for r in trials),
+                archive_copy_bytes=sum(r.get("archive",{}).get("archive_copy_bytes",0) for r in trials)))
     return dict(format_version=1,scope="SAME_RUNNER_SEQUENTIAL_PACED_SYNTHETIC_TRIALS",
                 summary=summary,trials=rows,policy_selection="NOT_AUTOMATIC",
                 stable_hardware_30fps="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED")
