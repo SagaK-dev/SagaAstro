@@ -187,11 +187,18 @@ def main():
     parser.add_argument("--ring-mb",type=int,default=32,help="ring payload limit in MiB; decoded pixels for deferred policy")
     parser.add_argument("--pre-frames",type=int,default=5)
     parser.add_argument("--post-frames",type=int,default=5)
+    parser.add_argument("--resource-monitor",action="store_true",help="save local bounded process resource samples on successful session")
     args=parser.parse_args()
     try:
-        result=observe(args.file if args.file is not None else args.camera,args.session,
+        from contextlib import nullcontext
+        from .resource_monitor import ResourceMonitor
+        monitor=ResourceMonitor(args.session.parent) if args.resource_monitor else None
+        with (monitor if monitor is not None else nullcontext()):
+            result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024)
+        if monitor is not None:
+            write_json(args.session/"resources.json",monitor.report())
     except (OSError,ValueError,RuntimeError,KeyError) as error:
         parser.exit(1,f"Observation error: {error}\n")
     print(json.dumps(result,indent=2))

@@ -12,11 +12,16 @@ class ResourceMonitor:
         self.path=Path(path)
         self.interval=interval;self.max_samples=max_samples
         self.rows=[];self.omitted=0;self.stop=Event();self.error=None
+        self.last=None;self.first_rss=None;self.last_rss=None;self.peak_rss=None
         self.reader=reader
         if reader is None:
             try:
                 import psutil
-                self.reader=psutil.Process().memory_info
+                process=psutil.Process()
+                def read_memory():
+                    try:return process.memory_info()
+                    except psutil.Error:return None
+                self.reader=read_memory
             except (ImportError,OSError):pass
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-resources")
 
@@ -28,6 +33,11 @@ class ResourceMonitor:
         try:free=disk_usage(self.path).free
         except OSError:free=None
         row=dict(elapsed_s=wall,process_cpu_s=cpu,rss_bytes=rss,disk_free_bytes=free)
+        self.last=row
+        if rss is not None:
+            if self.first_rss is None:self.first_rss=rss
+            self.last_rss=rss
+            self.peak_rss=rss if self.peak_rss is None else max(self.peak_rss,rss)
         if len(self.rows)<self.max_samples:self.rows.append(row)
         else:self.omitted+=1
 
@@ -47,12 +57,12 @@ class ResourceMonitor:
 
     def report(self):
         if self.thread.is_alive():raise RuntimeError("resource sampling still running")
-        rss=[r["rss_bytes"] for r in self.rows if r["rss_bytes"] is not None]
-        last=self.rows[-1]
+        if self.last is None:raise RuntimeError("resource monitor not started")
+        last=self.last
         return dict(samples=self.rows,omitted_samples=self.omitted,interval_s=self.interval,
-                    first_rss_bytes=rss[0] if rss else None,last_rss_bytes=rss[-1] if rss else None,
-                    sampled_peak_rss_bytes=max(rss) if rss else None,
+                    first_rss_bytes=self.first_rss,last_rss_bytes=self.last_rss,
+                    sampled_peak_rss_bytes=self.peak_rss,final_sample=last,
                     average_cpu_core_equivalents=last["process_cpu_s"]/last["elapsed_s"] if last["elapsed_s"]>0 else None,
-                    rss_status="SAMPLED_PROCESS_RSS" if rss else "UNAVAILABLE",
+                    rss_status="SAMPLED_PROCESS_RSS" if self.first_rss is not None else "UNAVAILABLE",
                     gpu_usage=None,gpu_memory_bytes=None,gpu_status="NOT_RUN",
                     sampler_error=self.error,leak_status="NOT_ESTABLISHED")

@@ -256,6 +256,9 @@ def run(db_path):
 
     child = None
     state = tk.StringVar(value="Observation: idle")
+    archive_policy=tk.StringVar(value="eager")
+    ring_mb=tk.StringVar(value="32")
+    monitor_resources=tk.BooleanVar(value=False)
     def poll_child():
         nonlocal child
         if child is None:
@@ -299,7 +302,8 @@ def run(db_path):
             return
         try:
             record=store.get(profile_id)
-            command=observation_command(source,Path(parent)/name,store.path,profile_id,record["revision"])
+            command=observation_command(source,Path(parent)/name,store.path,profile_id,record["revision"],
+                archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get())
             child=subprocess.Popen(command,shell=False)
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
@@ -330,6 +334,13 @@ def run(db_path):
     ttk.Button(obs,text="Analyze video",command=lambda:launch(False)).pack(side="left",padx=3)
     from .history_gui import open_history
     ttk.Button(obs,text="Observation history",command=lambda:open_history(root)).pack(side="left",padx=3)
+    policies=ttk.Frame(root);policies.pack(pady=4)
+    ttk.Label(policies,text="Archive:").pack(side="left")
+    ttk.Combobox(policies,textvariable=archive_policy,values=("eager","deferred"),state="readonly",width=10).pack(side="left",padx=4)
+    ttk.Label(policies,text="Ring MiB:").pack(side="left")
+    ttk.Entry(policies,textvariable=ring_mb,width=6).pack(side="left",padx=4)
+    ttk.Checkbutton(policies,text="Resource samples",variable=monitor_resources).pack(side="left",padx=4)
+    ttk.Label(root,text="Deferred uses decoded RAM; byte limit may shorten pre-roll.").pack()
     ttk.Label(root,textvariable=state).pack(pady=4)
     refresh()
     if not profiles:

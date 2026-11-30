@@ -30,3 +30,14 @@ class LauncherTests(unittest.TestCase):
             db.touch()
             with self.assertRaises(ValueError):
                 observation_command(-1,root/"session",db,str(uuid4()),1)
+
+    def test_optional_archive_and_monitor_policy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);db=root/"db.sqlite3";db.touch()
+            cmd=observation_command(0,root/"session",db,str(uuid4()),1,
+                                    archive_policy="deferred",ring_mb=64,resource_monitor=True)
+            self.assertEqual(cmd[cmd.index("--archive-policy")+1],"deferred")
+            self.assertEqual(cmd[cmd.index("--ring-mb")+1],"64")
+            self.assertIn("--resource-monitor",cmd)
+            with self.assertRaises(ValueError):
+                observation_command(0,root/"session",db,str(uuid4()),1,ring_mb=513)

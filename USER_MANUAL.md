@@ -20,3 +20,5 @@ Live-camera sessions cannot be replayed from partial PNG clips.
 See OBSERVATION.md, PLATE_DIAGNOSTIC.md and METEOR_DIAGNOSTIC.md. No real
 calibration or automatic meteor/shower identity is established.
 Do not share observation files inadvertently: site coordinates may be present.
+
+Before launching observation, the desktop archive controls select eager/deferred and ring MiB (1–512). Defaults are unchanged. Deferred stores uncompressed decoded images in RAM; the limit may shorten pre-roll. Optional Resource samples writes resources.json after a successful session; install `.[monitor]` for process RSS. CPU core equivalents are not a GPU measure; no sensor latency or leak certification.

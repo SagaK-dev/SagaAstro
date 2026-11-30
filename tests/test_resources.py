@@ -12,6 +12,7 @@ class ResourceTests(unittest.TestCase):
             self.assertEqual(len(r["samples"]),2)
             self.assertGreaterEqual(r["omitted_samples"],1)
             self.assertEqual(r["sampled_peak_rss_bytes"],123)
+            self.assertGreaterEqual(r["final_sample"]["elapsed_s"],r["samples"][-1]["elapsed_s"])
             self.assertIsNone(r["gpu_usage"])
             self.assertEqual(r["leak_status"],"NOT_ESTABLISHED")
     def test_invalid(self):
