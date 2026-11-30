@@ -77,3 +77,5 @@ Optional stack `--normalize` estimates median relative gain from unsaturated mat
 
 ## Dataset-level acceptance
 `python -m sagaastro.photo_dataset dataset.json metrics.json` aggregates micro counts across 1–100 explicit full-raster reviewed photographs. Manifest example: `{"format_version":1,"dataset_id":"night-1","entries":[{"source":"sky.png","report_dir":"result","labels":"labels.json"}]}`. Paths must resolve inside the manifest folder, label dataset ID must match, duplicate source SHA rejected. Any failed entry aborts the aggregate; no silently excluded photos. Report retains source/label/report hashes, per-photo counts, extraction flags and aggregate precision/recall/F1. No real labels included; visible-feature metrics do not establish meteor identity.
+
+Batch native stitch: `python -m sagaastro.photo_batch a.png b.png --output batch --tile-size 1024 --stitch-lines`. Batch summary separately records byte consistency, feature extraction status and truncation. A consistent result may still be unresolved. Added upper-bound 8000x6000 (48 MP) synthetic PNG with 7000 connected pixels across four cores and native point coordinates; CI determines acceptance.

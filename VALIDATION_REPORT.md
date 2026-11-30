@@ -80,3 +80,5 @@ Sparse seam stitching tests: 650-pixel line crossing three cores, diagonal disco
 Stack regressions: synthetic gain/offset, low-coverage rejection guard, full aligned stack and hash tampering. New CI pending.
 
 Run 46413116871 Ubuntu job 141828856436 233 discovered, 232 passed, one HEIF skip; seam tests passed. Run 46413318390 Ubuntu astronomy job 141829566769 236 discovered, 235 passed, one HEIF skip, robust stack tests passed. Video jobs 141829566607/141829566737/141829566951 failed missing PIL in test, fixed optional dependency guard. Dataset aggregation tests added; latest CI pending.
+
+46413116871 completed 26/26. 46413318390 completed 23/26 due only to reported missing PIL video-test errors. 46413594834 Ubuntu 141830521171 237 discovered, 236 passed, one optional HEIF skip; dataset micro aggregation passed. Added explicit robust-stack photo CI and 48 MP native stitched file and batch tests; latest CI pending.

@@ -18,7 +18,7 @@ def stitch_lines(image,*,tile_size=1024,halo=128,min_delta=12.,max_results=1000,
     foreground=set();records=[]
     def unresolved(reason):
         return [],dict(status=reason,foreground_pixels=len(foreground),tiles=records,
-                       foreground_limit=foreground_limit,completeness="NOT_ESTABLISHED",truncated=True)
+                       foreground_limit=foreground_limit,foreground_count_complete=False,completeness="NOT_ESTABLISHED",truncated=True)
     for y in range(0,h,tile_size):
         for x in range(0,w,tile_size):
             x1=min(w,x+tile_size);y1=min(h,y+tile_size)
@@ -49,7 +49,7 @@ def stitch_lines(image,*,tile_size=1024,halo=128,min_delta=12.,max_results=1000,
         components+=1
         if area>100000:large_rejected+=1;continue
         if area<8:continue
-        pts=np.asarray(coords,dtype=float)
+        pts=np.asarray(sorted(coords),dtype=float)
         if np.any(pts.min(axis=0)==0) or pts[:,0].max()==w-1 or pts[:,1].max()==h-1:
             edge_rejected+=1;continue
         center=pts.mean(axis=0);z=pts-center
@@ -65,6 +65,6 @@ def stitch_lines(image,*,tile_size=1024,halo=128,min_delta=12.,max_results=1000,
             classification="UNKNOWN_LINEAR_FEATURE",temporal_order="NOT_ESTABLISHED",speed=None,meteor_membership="NOT_ESTABLISHED"))
     candidates.sort(key=lambda q:(-q["length_px"],*q["center_xy"]))
     return candidates[:max_results],dict(status="STITCHED_LINEAR_FEATURE_CANDIDATES",foreground_pixels=total,
-        foreground_limit=foreground_limit,components=components,edge_rejected=edge_rejected,large_rejected=large_rejected,
+        foreground_limit=foreground_limit,foreground_count_complete=True,components=components,edge_rejected=edge_rejected,large_rejected=large_rejected,
         tiles=records,truncated=len(candidates)>max_results or large_rejected>0,
         connectivity="EXACT_8_CONNECTED_CORE_MASKS_NO_GAP_BRIDGING",completeness="NOT_ESTABLISHED")
