@@ -82,3 +82,5 @@ Relative intensity normalization and robust stack rejection opt-in; independent 
 Dataset-level all-or-nothing micro aggregation with source/label/report hashes, explicit local paths and duplicate rejection. Actual reviewed dataset still required; do not infer scientific metrics from synthetic tests.
 
 Optional RAW Bayer binning with explicit decoder raster provenance, no astrometry; validate generated DNG then actual authorized camera files. Next photo radiant comparison and recorded-video diagnostics.
+
+Same-photo unordered endpoint apparent radiant diagnostic added. Next real images, physical apparent radiant corrections with independently sourced validation, named objects, video output/PTS, packaging. No classification promotion.
