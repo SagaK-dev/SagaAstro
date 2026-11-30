@@ -106,3 +106,5 @@ Optional asynchronous latest-only diagnostic preview transport and host counters
 Desktop integrated dashboard opt-in and diagnostic red preview. Next paired paced replay preview overhead, responsive stop and real camera acceptance.
 
 Dashboard resource display and paired paced transport benchmark added; actual native GUI load, real camera, long-duration soak, real astronomy data and live celestial prediction integration remain open.
+
+Fixed-prior diagnostic sky overlay added to dashboard transport. Next desktop config selection, generated recorded-video PTS integration test and actual sky validation. No inferred exposure UTC or identity.

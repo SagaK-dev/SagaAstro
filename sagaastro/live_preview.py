@@ -10,13 +10,16 @@ import base64,json,os
 MAX_PACKET=1024*1024
 MAX_JPEG=700*1024
 
-def render_preview(image,blobs,assignments,night=False):
+def render_preview(image,blobs,assignments,night=False,sky_display=None):
     import cv2,numpy as np
     if image.dtype!=np.uint8 or image.ndim!=3 or image.shape[2]!=3:raise ValueError("expected BGR preview")
     h,w=image.shape[:2];scale=min(1.,960/w,540/h)
     width,height=max(1,round(w*scale)),max(1,round(h*scale))
     out=cv2.resize(image,(width,height),interpolation=cv2.INTER_AREA) if (width,height)!=(w,h) else image.copy()
     def point(x,y):return (min(width-1,max(0,round((x+.5)*width/w-.5))),min(height-1,max(0,round((y+.5)*height/h-.5))))
+    if sky_display is not None:
+        from .live_sky import paint_sky
+        paint_sky(out,sky_display,point)
     for b in blobs[:1000]:
         cv2.circle(out,point(b["x"],b["y"]),5,(0,255,255),1)
         if b.get("axis_endpoints_xy") is not None:
@@ -33,8 +36,9 @@ def render_preview(image,blobs,assignments,night=False):
     return out
 
 class PreviewPublisher:
-    def __init__(self,root,*,interval=.25,night=False):
+    def __init__(self,root,*,interval=.25,night=False,sky=None):
         if not isfinite(interval) or not .25<=interval<=5 or type(night) is not bool:raise ValueError("invalid preview settings")
+        self.sky=sky
         self.root=Path(root);self.interval=interval;self.night=night
         self.cv=Condition();self.pending=None;self.closing=False
         self.offered=self.replaced=self.published=self.errors=0
@@ -58,7 +62,8 @@ class PreviewPublisher:
         import cv2
         from shutil import disk_usage
         image,row,telemetry=item
-        out=render_preview(image,row["detection"]["blobs"],row["tracking"]["assignments"],self.night)
+        sky_display,sky_status=self.sky.for_frame(row,image.shape) if self.sky is not None else (None,None)
+        out=render_preview(image,row["detection"]["blobs"],row["tracking"]["assignments"],self.night,sky_display)
         ok,encoded=cv2.imencode(".jpg",out,[cv2.IMWRITE_JPEG_QUALITY,75])
         if not ok or encoded.nbytes>MAX_JPEG:raise ValueError("preview encoding budget")
         jpeg=encoded.tobytes()
@@ -73,7 +78,7 @@ class PreviewPublisher:
             timing_status=row["timing_status"],presentation_timestamp=row["presentation_timestamp"],
             candidate_count=len(row["detection"]["blobs"]),track_assignments=len(row["tracking"]["assignments"]),
             host_age_ms=max(0,monotonic_ns()-row["arrival_monotonic_ns"])/1e6,
-            telemetry=telemetry,disk_free_bytes=free,process_rss_bytes=rss,width=out.shape[1],height=out.shape[0],night=self.night,
+            telemetry=telemetry,sky=sky_status,disk_free_bytes=free,process_rss_bytes=rss,width=out.shape[1],height=out.shape[0],night=self.night,
             jpeg_sha256=sha256(jpeg).hexdigest(),jpeg_base64=base64.b64encode(jpeg).decode("ascii"))
         data=json.dumps(packet,allow_nan=False,separators=(",",":")).encode()
         if len(data)>MAX_PACKET:raise ValueError("preview packet budget")
@@ -101,6 +106,7 @@ class PreviewPublisher:
         self.thread.join(5)
         return dict(offered=self.offered,replaced=self.replaced,published=self.published,errors=self.errors,
             worker_stopped=not self.thread.is_alive(),counts_final=not self.thread.is_alive(),interval_s=self.interval,night=self.night,
+            sky_calculations=self.sky.calculations if self.sky is not None else None,sky_suppressed=self.sky.suppressed if self.sky is not None else None,
             scope="PREVIEW_ONLY_NOT_CAPTURE_OR_ARCHIVE_DROPS",latest_file="latest-preview.json")
 
 def read_preview(root):

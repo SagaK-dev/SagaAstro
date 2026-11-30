@@ -55,6 +55,9 @@ class DashboardWindow(tk.Toplevel):
                 f"Evidence PNG {mb(t['evidence_png_bytes'])} / {mb(t['session_png_bytes_limit'])} | free disk {mb(r['disk_free_bytes'])} | process RSS {mb(r.get('process_rss_bytes'))}\n"
                 f"Host age at preview generation {r['host_age_ms']:.1f} ms | media position {r['media_position_ms']} ms | {r['timing_status']}"
                 if fps is not None else "Host rate not available")
+            sky=r.get("sky")
+            if sky is not None:
+                self.telemetry.set(self.telemetry.get()+f"\nSky: {sky['status']} | {sky['time_basis']} | visible {sky.get('visible_count','—')} | prediction UTC {sky.get('prediction_utc','—')}")
             stale=self.last_received is not None and monotonic()-self.last_received>2
             self.warning.set(("STALE PREVIEW — no update for >2 s. " if stale and code is None else "")+
                 "Asynchronous host counters; not sensor loss, exposure latency or confirmed meteor identity.")

@@ -34,7 +34,8 @@ def profile_snapshot(db_path,profile_id,revision=None):
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
             queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
             reconnect_attempts=0,png_compression=None,archive_policy="eager",ring_bytes=32*1024*1024,
-            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None,progress=False,decoder='opencv',dashboard=False,night_preview=False):
+            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None,progress=False,decoder='opencv',dashboard=False,night_preview=False,sky_config=None):
+    if sky_config is not None and not dashboard:raise ValueError('sky configuration requires dashboard')
     if type(dashboard) is not bool or type(night_preview) is not bool or (night_preview and not dashboard):raise ValueError('invalid dashboard settings')
     if dashboard and not progress:raise ValueError('dashboard requires cooperative progress')
     if decoder not in ('opencv','pyav') or (decoder=='pyav' and (type(source) is int or capture_factory is not None)):
@@ -81,6 +82,10 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         with path.open("rb") as f:
             source_hash=hashlib.file_digest(f,"sha256").hexdigest()
         source=path
+    sky=None
+    if sky_config is not None:
+        from .live_sky import load_live_sky
+        sky=load_live_sky(sky_config,snapshot,live=live,decoder=decoder)
     root=Path(directory)
     root.mkdir(parents=True,exist_ok=False)
     def encode(image):
@@ -111,7 +116,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
             reconnect_attempts=reconnect_attempts,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,png_compression=png_compression,
             archive_policy=archive_policy,ring_bytes=ring_bytes,archive_image_ownership='CAPTURE_OWNED_READONLY_V1',ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
-        dashboard_preview=dict(enabled=dashboard,night=night_preview,diagnostic_only=True),
+        dashboard_preview=dict(enabled=dashboard,night=night_preview,diagnostic_only=True,sky=sky.provenance if sky is not None else None),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
     def publish(state='RUNNING',force=False):
@@ -131,7 +136,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     reason="ERROR_OR_INTERRUPTED"
     start=monotonic()
     from .live_preview import PreviewPublisher
-    publisher=PreviewPublisher(root,night=night_preview) if dashboard else None
+    publisher=PreviewPublisher(root,night=night_preview,sky=sky) if dashboard else None
     preview_stats=None
     archive.start()
     try:
@@ -247,6 +252,7 @@ def main():
     parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
     parser.add_argument("--dashboard",action="store_true",help="local bounded latest-only preview packet; requires progress")
+    parser.add_argument("--sky-config",type=Path,help="local fixed-prior sky prediction configuration (dashboard only)")
     parser.add_argument("--night-preview",action="store_true",help="red diagnostic preview only")
     parser.add_argument("--progress",action="store_true",help="local progress.json and cooperative stop.request")
     parser.add_argument("--max-frames",type=int)
@@ -272,7 +278,7 @@ def main():
             result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024,queue_capacity=args.capture_queue,
-            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame,progress=args.progress,decoder=args.decoder,dashboard=args.dashboard,night_preview=args.night_preview)
+            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame,progress=args.progress,decoder=args.decoder,dashboard=args.dashboard,night_preview=args.night_preview,sky_config=args.sky_config)
         if monitor is not None:
             write_json(args.session/"resources.json",monitor.report())
     except (OSError,ValueError,RuntimeError,KeyError) as error:
