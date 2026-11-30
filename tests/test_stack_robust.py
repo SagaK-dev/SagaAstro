@@ -27,6 +27,7 @@ class RobustStackTests(unittest.TestCase):
         self.assertEqual(mean[0,1],70)
         self.assertEqual(c[0,1],4)
         self.assertEqual(r[0,1],0)
+    @unittest.skipUnless(find_spec("PIL") and find_spec("cv2"),"photo dependencies absent")
     def test_stack_end_to_end(self):
         import numpy as np,cv2,tempfile
         from pathlib import Path

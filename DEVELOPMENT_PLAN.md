@@ -78,3 +78,5 @@ Photo pair/stack GUI and full-raster caller-labeled feature evaluation added. Co
 Native sparse connected-core line stitching opt-in; no gap inference. Next robust stack normalization, actual labeled imagery and video timing/export.
 
 Relative intensity normalization and robust stack rejection opt-in; independent photometric validity and transient-preserving evaluation remain open.
+
+Dataset-level all-or-nothing micro aggregation with source/label/report hashes, explicit local paths and duplicate rejection. Actual reviewed dataset still required; do not infer scientific metrics from synthetic tests.
