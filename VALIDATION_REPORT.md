@@ -56,3 +56,5 @@ Run 46390514734 19/19, 164 combined tests. Run 46390905672 20/20, 167 combined t
 9e4e5e6 run 46396014313 21/21, Ubuntu combined job 141770078595 190 tests OK, including exact recorded range/reanalysis and short/empty range. d520cd4 run 46396299238 Ubuntu combined job 141771054752 194 tests OK (progress and cooperative stop), overall pending at check. Added recorded event report and actual encoded synthetic codec matrix; new CI pending. No user footage or independently verified UTC/PTS. Latest previous 6a6da04 run 46395376227 20 successful jobs, macOS astronomy queued at check. Branch soak result unavailable via PR-filtered run listing.
 
 d520cd4 run 46396299238 completed 21/21. 0584ac2 run 46396781782 Ubuntu combined 141772708278 195 tests OK, including recorded CSV/JSON export. Batch/range completion review added; latest CI pending.
+
+fc237ec run 46397093919 completed 22/22. Still-photo test matrix added for synthetic image fixtures, EXIF orientation, 16-bit stretch, source preservation, tampering and batch continuation. New CI pending. No real sky photo used.

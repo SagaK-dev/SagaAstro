@@ -14,14 +14,16 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 [project.optional-dependencies]
 video = ["numpy>=1.26,<3", "opencv-python>=4.10,<5"]
 astro = ["astropy>=7.0,<8", "numpy>=1.26,<3", "scipy>=1.13,<2"]
+photo = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13"]
 monitor = ["psutil>=6,<9"]
-full = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "astropy>=7.0,<8", "scipy>=1.13,<2", "psutil>=6,<9"]
+full = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "astropy>=7.0,<8", "scipy>=1.13,<2", "psutil>=6,<9", "Pillow>=10.4,<13"]
 
 [project.scripts]
 sagaastro = "sagaastro.__main__:main"
 sagaastro-observe = "sagaastro.observe:main"
 sagaastro-verify = "sagaastro.verify:main"
 sagaastro-sky = "sagaastro.sky:main"
+sagaastro-photo = "sagaastro.photo:main"
 sagaastro-history = "sagaastro.history:main"
 
 [tool.setuptools.dynamic]

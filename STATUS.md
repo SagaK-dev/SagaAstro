@@ -35,3 +35,5 @@ Run 46391116411 concluded failure (17 success, 3 cancelled macOS jobs; no failed
 Recorded input range commit 9e4e5e6 run 46396014313 completed 21/21; Ubuntu combined 190 tests. Progress commit d520cd4 run 46396299238 Ubuntu combined 194 tests OK, other jobs pending at check. Recorded event CSV/JSON and Ubuntu codec smoke added, new CI pending. Actual user recording and validated exposure time NOT_RUN/NOT_ESTABLISHED. 600-second branch soak not visible via PR-only connector; no completion claimed.
 
 Progress commit d520cd4 run 46396299238 completed 21/21, Ubuntu combined 194 tests. Event report commit 0584ac2 run 46396781782 Ubuntu combined 195 tests OK; codec job and other jobs pending at check. Added sequential batch, independent failure accounting, range status verification and CLI nonzero on incomplete requested range; new CI pending.
+
+Recorded batch fc237ec run 46397093919 22/22. Added still-photo decode, point/linear feature extraction, EXIF whitelist, explicit 16-bit stretch, original/overlay hashes, batch, GUI and optional prior-guided stellar diagnostic. Photo CI pending; real user photos and independent accuracy NOT_RUN.

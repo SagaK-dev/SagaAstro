@@ -370,6 +370,15 @@ def run(db_path):
     obs.pack(pady=(0,8))
     ttk.Button(obs,text="Observe camera",command=lambda:launch(True)).pack(side="left",padx=3)
     ttk.Button(obs,text="Analyze video",command=lambda:launch(False)).pack(side="left",padx=3)
+    def launch_photo():
+        if not all(find_spec(x) for x in ("PIL","cv2","numpy")):
+            messagebox.showerror("Dependencies","Install requirements-photo.txt first.",parent=root);return
+        from .photo_gui import PhotoWindow
+        from .observe import profile_snapshot
+        pid=selected()
+        snapshot=profile_snapshot(store.path,pid,store.get(pid)["revision"]) if pid else None
+        PhotoWindow(root,snapshot)
+    ttk.Button(obs,text="Analyze photo",command=launch_photo).pack(side="left",padx=3)
     from .history_gui import open_history
     ttk.Button(obs,text="Observation history",command=lambda:open_history(root)).pack(side="left",padx=3)
     policies=ttk.Frame(root);policies.pack(pady=4)

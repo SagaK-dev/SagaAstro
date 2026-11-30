@@ -20,7 +20,7 @@ def render(image,points,streaks):
     cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
     return out
 
-def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None):
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False):
     import cv2
     from .config import validate
     from .plate import digest_json
@@ -29,6 +29,13 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
     points=extract_sources(image,min_delta=point_delta)
     rows=[asdict(s) for s in points.pop("sources")]
     streaks=extract_streaks(image,min_delta=line_delta)
+    astronomy=None
+    if any(p is not None for p in (catalog_path,manifest_path,model_path)):
+        if not all(p is not None for p in (catalog_path,manifest_path,model_path,snapshot,time)):
+            raise ValueError("catalog, manifest, model, profile and explicit UTC required together")
+        from .photo_sky import identify
+        astronomy=identify(image,meta,snapshot,time,catalog_path,manifest_path,model_path,gaia=gaia,allow_prediction=allow_prediction)
+    elif gaia or allow_prediction:raise ValueError("astronomy options require catalog/model")
     overlay=render(image,rows,streaks["candidates"])
     ok,data=cv2.imencode(".png",overlay)
     if not ok:raise OSError("overlay encoding failed")
@@ -40,11 +47,20 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
     root=Path(destination)
     root.mkdir(parents=True,exist_ok=False)
     with (root/"overlay.png").open("xb") as f:f.write(png)
+    sky_overlay=None
+    if astronomy is not None:
+        from .overlay import render_overlay
+        ok,encoded=cv2.imencode(".png",render_overlay(image,astronomy))
+        if not ok:raise OSError("sky overlay encode failed")
+        payload=encoded.tobytes()
+        with (root/"sky-overlay.png").open("xb") as f:f.write(payload)
+        sky_overlay=dict(file="sky-overlay.png",sha256=sha256(payload).hexdigest(),bytes=len(payload))
     report=dict(format_version=1,input_kind="STILL_PHOTO",source=meta,profile_context=context,
                 utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
                 point_sources=rows,point_extraction=points,linear_features=streaks,
                 parameters=dict(point_delta=point_delta,line_delta=line_delta),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
+                astronomy=astronomy,sky_overlay=sky_overlay,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
                 shower_membership="NOT_ESTABLISHED",calibration_state="NOT_ESTABLISHED",
                 scientific_validity="NOT_ESTABLISHED")
@@ -63,6 +79,12 @@ def verify_photo(directory,source=None):
         if p.stat().st_size!=r["overlay"]["bytes"]:raise ValueError("overlay size mismatch")
         with p.open("rb") as f:digest=file_digest(f,"sha256").hexdigest()
         if digest!=r["overlay"]["sha256"]:raise ValueError("overlay hash mismatch")
+        sky=r.get("sky_overlay")
+        if sky is not None:
+            if sky["file"]!="sky-overlay.png":raise ValueError("invalid sky overlay path")
+            p=_regular(root/"sky-overlay.png")
+            with p.open("rb") as f:digest=file_digest(f,"sha256").hexdigest()
+            if p.stat().st_size!=sky["bytes"] or digest!=sky["sha256"]:raise ValueError("sky overlay mismatch")
         if source is not None:
             p=Path(source)
             if p.stat().st_size!=r["source"]["encoded_bytes"]:raise ValueError("source size mismatch")
@@ -79,6 +101,8 @@ def main():
     p.add_argument("--utc");p.add_argument("--black",type=float);p.add_argument("--white",type=float)
     p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
+    for name in ("catalog","manifest","model"):p.add_argument("--"+name,type=Path)
+    p.add_argument("--gaia-dr3",action="store_true");p.add_argument("--allow-iers-prediction",action="store_true")
     p.add_argument("--verify",action="store_true")
     a=p.parse_args()
     try:
@@ -87,7 +111,8 @@ def main():
             print(json.dumps(r,indent=2));return 0 if r["status"]=="CONSISTENT" else 2
         from .observe import profile_snapshot
         r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
-                        snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None)
+                        snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None,
+                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction)
         print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
         return 0
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")

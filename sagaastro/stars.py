@@ -43,6 +43,8 @@ def extract_sources(image,*,min_delta=8.,sigma=6.,min_area=3,max_area=150,
         return dict(status="GLOBAL_FOREGROUND_UNRESOLVED",sources=[],threshold_adu=threshold,
                     rejected=0,truncated=False)
     count,labels,stats,_=cv2.connectedComponentsWithStats(mask,connectivity=8)
+    if count>50000:
+        return dict(status="COMPONENT_LIMIT_UNRESOLVED",sources=[],threshold_adu=threshold,rejected=0,truncated=False)
     sources=[]; rejected=0
     for i in range(1,count):
         x,y,w,h,area=map(int,stats[i])

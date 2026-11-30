@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-astro.txt -r requirements-video.txt
+      - run: python -m pip install -r requirements-astro.txt -r requirements-photo.txt
       - run: python -c "import astropy, erfa; print(astropy.__version__, erfa.__version__)"
       - run: python -m unittest discover -s tests -v
 
@@ -192,3 +192,18 @@ jobs:
           name: recorded-codec-report
           path: recorded-codec-report.json
           if-no-files-found: error
+
+  photo-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-photo.txt
+      - run: python -m unittest discover -s tests -p "test_photo*.py" -v

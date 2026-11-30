@@ -44,6 +44,17 @@ def load_photo(path,*,black=None,white=None):
                       exposure_seconds=val(33434),f_number=val(33437),iso=val(34855),
                       focal_length_mm=val(37386),orientation=orientation,
                       time_status="EXIF_UNVERIFIED",gps_imported=False)
+        # RGB high-bit-depth PNG/TIFF can be silently reduced by Pillow.
+        # Refuse those rather than label the decoded data as native 8-bit.
+        if img.format=="PNG":
+            bits=raw[24]
+            if bits not in (8,16) or (bits==16 and raw[25]!=0):
+                raise ValueError("only 8-bit grayscale/RGB or 16-bit grayscale PNG supported")
+        if img.format=="TIFF":
+            bits=img.tag_v2.get(258,(1,))
+            bits=(bits,) if isinstance(bits,int) else tuple(bits)
+            if bits not in ((8,),(8,8,8),(16,)):
+                raise ValueError("unsupported TIFF bit depth")
         mode=img.mode
         if mode in ("RGB","L"):
             if black is not None or white is not None:raise ValueError("stretch bounds only for 16-bit grayscale")

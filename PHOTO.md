@@ -1,0 +1,41 @@
+# Still-photo workflow (experimental)
+
+Install requirements-photo.txt or .[photo]. Use Analyze photo in the desktop
+app, or:
+
+    python -m sagaastro.photo sky.jpg result
+    python -m sagaastro.photo sky16.tiff result16 --black 500 --white 8000
+    python -m sagaastro.photo sky.jpg result --verify
+    python -m sagaastro.photo_batch one.jpg two.png --output batch
+
+Supported local single-image formats: JPEG, PNG, TIFF, BMP, WebP, RGB or
+grayscale (16-bit unsigned grayscale PNG/TIFF with explicit linear conversion).
+64 MiB encoded and 16 million pixels; larger photos must be prepared externally
+with recorded geometry changes. Animated/multipage, alpha, palette, CMYK,
+RAW/HEIC/FITS and high-bit-depth RGB are not supported here. Format/mode
+restrictions are deliberate. Decoder/security assumptions: trusted local files;
+no sandbox; header checks do not guarantee safe decoding.
+
+Encoded raster coordinates are not EXIF display coordinates. Orientation tag
+is recorded, not automatically applied. Nonidentity TIFF orientation rejected.
+EXIF selected time/exposure/lens fields are unverified; GPS and serial not
+imported. No implicit local-time assumption, EXIF-derived UTC or color-profile
+calibration. UTC must include offset. 16-bit conversion is a derived 8-bit
+analysis image; source bytes remain unchanged, photometry not established.
+
+Photo analysis uses point source and elongated positive residual components,
+not temporal subtraction. Lines can be aircraft, satellite, star trails,
+reflection, noise or meteor; no class, direction of motion, speed or shower
+membership established. Bright stars and lines may be missed. Result contains
+photo-report.json and overlay.png, with original SHA256 and overlay hash.
+Verify checks byte consistency, not authenticity. Output folder must be new.
+
+Optional prior-guided star identification (CLI, not GUI):
+    python -m sagaastro.photo sky.jpg result --utc 2020-01-01T00:00:00Z --db profiles.sqlite3 --profile UUID --catalog stars.csv --manifest stars.json --model model.json
+
+Site and model are explicit; geometry must match unrotated source raster.
+See PLATE_DIAGNOSTIC.md. Gaia and IERS opt-in flags available. Separate
+sky-overlay.png; predicted vs detected vs tentative association distinguished.
+No actual scientific calibration, independent identification or accuracy.
+Batch is sequential, isolated output folders, continues on failures; no
+shared inferred exposure time, source deletion or overall disk cap.
