@@ -45,3 +45,5 @@ Prioritize exact detector speedup after baseline 9.954 FPS. Preserve original re
 M6 packaging slice: internal setuptools wheel and cross-platform isolated import/CLI smoke, no native installer, public publishing, signing, or rights clearance. Recorded synthetic pipeline benchmark added; use measured bottleneck to prioritize storage, then real camera soak and scientific acceptance.
 
 P0 deferred archive: reduce idle encoding with a bounded decoded ring, compare sparse/dense replay, preserve explicit pre-roll availability and disk budget. Keep eager default until real workload and equivalence gates are established. Next stress/soak and resource telemetry.
+
+P0 acceptance: paired same-source archive equivalence and short repeated stress added; require identical semantic outputs when both rings have sufficient capacity. Real continuous camera soak, paced backlog and memory trend remain open.
