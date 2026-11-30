@@ -87,10 +87,13 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-video.txt
       - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --output replay-1080p.json
+      - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --png-compression 0 --output replay-1080p-png0.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-replay-benchmark
-          path: replay-1080p.json
+          path: |
+            replay-1080p.json
+            replay-1080p-png0.json
           if-no-files-found: error
 
   package-smoke:

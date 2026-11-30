@@ -37,7 +37,12 @@ def compare(width=1920,height=1080,frames=12,repeats=3):
     if type(repeats) is not int or not 1<=repeats<=5:raise ValueError("invalid repeats")
     if any(type(v) is not int for v in (width,height,frames)) or not 32<=width<=1920 or not 32<=height<=1080 or not 1<=frames<=60:
         raise ValueError("invalid dimensions/frame count")
-    checked=equivalence(width,height,frames)
+    # Keep large equivalence arrays out of the parent; fork/exec high-water
+    # RSS can otherwise inherit the parent high-water mark on Linux.
+    check=subprocess.run([sys.executable,"-m","sagaastro.perf_compare","--check-only",
+        "--width",str(width),"--height",str(height),"--frames",str(frames)],
+        capture_output=True,text=True,check=True,timeout=180)
+    checked=json.loads(check.stdout)["equal_detection_records"]
     results={"reference":[],"optimized":[]}
     for i in range(repeats):
         # Alternate order to reduce systematic warmup/thermal bias.
@@ -64,7 +69,10 @@ def main():
     p.add_argument("--width",type=int,default=1920);p.add_argument("--height",type=int,default=1080)
     p.add_argument("--frames",type=int,default=12);p.add_argument("--repeats",type=int,default=3)
     p.add_argument("--output",type=Path);p.add_argument("--child",choices=("reference","optimized"))
+    p.add_argument("--check-only",action="store_true")
     a=p.parse_args()
+    if a.check_only:
+        print(json.dumps({"equal_detection_records":equivalence(a.width,a.height,a.frames)}));return
     r=_child(a.width,a.height,a.frames,a.child) if a.child else compare(a.width,a.height,a.frames,a.repeats)
     if a.output:write_json(a.output,r)
     print(json.dumps(r,indent=2,allow_nan=False))

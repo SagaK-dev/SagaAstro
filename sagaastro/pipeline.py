@@ -22,6 +22,7 @@ class CaptureWorker:
         self.stop,self.done=Event(),Event()
         self.error=None
         self.read_count=self.enqueued=self.dropped=self.stop_discards=0
+        self.read_seconds=self.recorded_queue_wait_seconds=0.
         self.reason="NOT_STARTED"
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-capture")
 
@@ -32,7 +33,9 @@ class CaptureWorker:
                 try:
                     with self.factory() as source:
                         while not self.stop.is_set():
+                            start=monotonic()
                             frame=source.read()
+                            self.read_seconds+=monotonic()-start
                             if frame is None:
                                 self.reason="EOF_OR_DECODE_FAILURE"
                                 return
@@ -51,6 +54,7 @@ class CaptureWorker:
                                 except Full:
                                     self.dropped+=1
                             else:
+                                start=monotonic()
                                 while not self.stop.is_set():
                                     try:
                                         self.queue.put(frame,timeout=.05)
@@ -58,6 +62,7 @@ class CaptureWorker:
                                         break
                                     except Full: pass
                                 else: self.stop_discards+=1
+                                self.recorded_queue_wait_seconds+=monotonic()-start
                     break
                 except OSError:
                     if not self.live or self.reconnects>=self.reconnect_attempts:
@@ -108,5 +113,6 @@ class CaptureWorker:
         return dict(read_count=self.read_count,enqueued=self.enqueued,
                     queue_drops=self.dropped,stop_discards=self.stop_discards,
                     unconsumed=self.queue.qsize(),termination=self.reason,
-                    reconnect_attempts_used=self.reconnects,
+                    reconnect_attempts_used=self.reconnects,read_seconds=self.read_seconds,
+                    recorded_queue_wait_seconds=self.recorded_queue_wait_seconds,
                     device_dropped_frames=None,worker_stopped=not self.thread.is_alive())

@@ -38,3 +38,5 @@ Baseline 54cd006 run 46369382420 12/12, 109 tests per combined astronomy/video j
 Baseline 2611dc2 run 46371521496 12/12, 131 combined tests. Index/endpoint/feature run 46371997869 12/12. History/replay, virtual display smoke and benchmark added; subsequent CI pending. All fixtures synthetic. Real hardware and science gates open.
 
 Baseline b1da211 run 46372400031 14/14, 143 combined tests; GUI virtual smoke PASS; detector-only 9.954 FPS median 97.849 ms p95 137.249 ms, artifact 15355455573. Optimized detector first measurement run 46388419142 benchmark job 141744488913: 53.009 FPS median 16.763 ms p95 35.357 ms. Different runs; paired comparison and current full replay/wheel CI pending. No real camera/real sky or release verification.
+
+Run 46388815545 benchmark jobs: same-runner 8.503 vs 33.915 detector FPS (3.989x), 17 exact records; history 41,472,000 vs 10,368,000 bytes; RSS median both 284,213,248 bytes. Recorded 60-frame 1080p replay 14.397 FPS, 107,229,010 session bytes; target unmet. Artifacts 15360724831 and 15361912558. Subsequent follow-up isolates equivalence RSS, adds stage totals, lossless compression policy and CI comparison; new CI pending.

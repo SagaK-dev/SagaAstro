@@ -16,6 +16,7 @@ class ArchiveWorker:
         self.done=Event()
         self.error=None
         self.submitted=self.written=0
+        self.encode_seconds=self.record_seconds=self.submit_wait_seconds=0.
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-archive")
         self.closed=False
 
@@ -30,8 +31,12 @@ class ArchiveWorker:
                     self.recorder.finish(item[1])
                     break
                 _,index,image,metadata,trigger,gap=item
+                start=monotonic()
                 png=self.encoder(image)
+                self.encode_seconds+=monotonic()-start
+                start=monotonic()
                 self.recorder.accept(EvidenceFrame(index,png,metadata),trigger,discontinuity=gap)
+                self.record_seconds+=monotonic()-start
                 self.written+=1
         except Exception as error:
             self.error=error
@@ -57,7 +62,10 @@ class ArchiveWorker:
         if not 0<image.nbytes<=self.max_frame_bytes:
             raise ValueError("archive frame exceeds byte limit")
         # Ownership copy; producer and preview cannot mutate archived input.
-        self._put(("frame",index,image.copy(),dict(metadata),trigger,discontinuity))
+        item=("frame",index,image.copy(),dict(metadata),trigger,discontinuity)
+        start=monotonic()
+        self._put(item)
+        self.submit_wait_seconds+=monotonic()-start
         self.submitted+=1
 
     def finish(self,reason):
@@ -73,4 +81,6 @@ class ArchiveWorker:
         if not self.done.is_set() or self.error is not None:
             raise RuntimeError("archive stats not final")
         return dict(self.recorder.stats(),submitted_frames=self.submitted,
-                    written_frames=self.written,archive_queue_drops=0)
+                    written_frames=self.written,archive_queue_drops=0,
+                    encode_seconds=self.encode_seconds,record_seconds=self.record_seconds,
+                    submit_queue_wait_seconds=self.submit_wait_seconds)

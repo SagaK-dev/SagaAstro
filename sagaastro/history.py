@@ -81,7 +81,7 @@ def reanalyze(source_session,video,destination,*,min_delta=None,limit=None):
     params=session["effective_parameters"]
     result=observe(video,destination,snapshot=snapshot,limit=limit,
                    pre=params["pre_frames"],post=params["post_frames"],
-                   queue_capacity=params["queue_capacity"],session_bytes=params["session_png_bytes_limit"])
+                   queue_capacity=params["queue_capacity"],session_bytes=params["session_png_bytes_limit"],png_compression=params.get("png_compression"))
     new=_json(destination/"session.json")
     same_input=new["source_sha256_at_start"]==expected and result["source_integrity"]=="ENDPOINT_HASH_MATCH"
     write_json(destination/"reanalysis.json",dict(format_version=1,parent_hashes=original_hashes,

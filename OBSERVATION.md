@@ -43,3 +43,5 @@ unverified/not implemented. Generated MJPG AVI replay exercises actual codec
 I/O when available; this is still synthetic, not real meteor footage.
 
 M2.6: PNG encoding and event writes are owned by a bounded archive worker; archive backpressure blocks analysis rather than silently dropping evidence. Capture can still drop live frames; logging and preview remain on the consumer. Opt-in --reconnect-attempts N (0 by default) reopens after OSError, with finite total retry budget, new generation and global indices. This is not a guarantee against a blocked driver or a different physical device at the same index. Time-quality diagnostics compare wall/monotonic intervals; exposure UTC and sync error remain unknown.
+
+Optional --png-compression 0..9 selects lossless PNG compression; default remains backend default. Stored policy is replayed where available. Summary includes cumulative worker read/queue wait/encode/record/submit-wait and consumer detector/tracking/log wall times. These overlap across threads and are not camera latency. Compression trades disk consumption against encoding speed; byte caps still apply and can truncate events.
