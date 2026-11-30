@@ -51,3 +51,13 @@ class LauncherTests(unittest.TestCase):
                 self.assertEqual(cmd[cmd.index(flag)+1],value)
             with self.assertRaises(ValueError):
                 observation_command(0,root/"session",db,str(uuid4()),1,encode_workers=2)
+
+    def test_recorded_range_headless(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);source=root/"video.MTS";source.touch();db=root/"db";db.touch()
+            cmd=observation_command(source,root/"session",db,str(uuid4()),1,start_frame=5,end_frame=20,preview=False,progress=True)
+            self.assertNotIn("--preview",cmd)
+            self.assertIn("--progress",cmd)
+            self.assertEqual(cmd[cmd.index("--start-frame")+1],"5")
+            self.assertEqual(cmd[cmd.index("--end-frame")+1],"20")
+            with self.assertRaises(ValueError):observation_command(0,root/"session",db,str(uuid4()),1,start_frame=1)

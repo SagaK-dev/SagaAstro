@@ -56,3 +56,21 @@ class RecordedTests(unittest.TestCase):
         rows[0]["source_frame_index"]=99
         p.write_text("\n".join(map(json.dumps,rows))+"\n")
         self.assertEqual(verify_session(root)["status"],"INCONSISTENT")
+
+    def test_progress_completion(self):
+        from sagaastro.progress import read_progress
+        root=self.root/"progress"
+        observe(self.video,root,start_frame=2,end_frame=8,progress=True)
+        row=read_progress(root)
+        self.assertEqual(row["state"],"FINISHED")
+        self.assertEqual(row["processed_frames"],6)
+        self.assertEqual(row["expected_frames"],6)
+        self.assertEqual(row["skipped_source_frames"],2)
+    def test_cooperative_stop(self):
+        from unittest.mock import patch
+        root=self.root/"stop"
+        with patch("sagaastro.progress.ProgressControl.stop_requested",return_value=True):
+            r=observe(self.video,root,end_frame=18,progress=True)
+        self.assertEqual(r["termination"],"USER_STOP")
+        self.assertLess(r["processed_frames"],18)
+        self.assertEqual(verify_session(root)["status"],"CONSISTENT")

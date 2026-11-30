@@ -7,7 +7,8 @@ from time import monotonic,perf_counter
 
 class CaptureWorker:
     def __init__(self, factory, *, capacity=4, live=False, timeout=5,
-                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5,readonly_frames=False,skip_frames=0,read_limit=None,inspect_properties=False):
+                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5,readonly_frames=False,skip_frames=0,read_limit=None,inspect_properties=False,idle_callback=None):
+        self.idle_callback=idle_callback
         if type(skip_frames) is not int or skip_frames<0 or (read_limit is not None and (type(read_limit) is not int or read_limit<1)) or (live and (skip_frames or read_limit is not None)):
             raise ValueError('invalid recorded frame range')
         self.skip_frames,self.read_limit=skip_frames,read_limit
@@ -107,6 +108,7 @@ class CaptureWorker:
             try:
                 frame=self.queue.get(timeout=.05)
             except Empty:
+                if self.idle_callback is not None and self.idle_callback():return
                 if self.done.is_set():
                     # Producer may have enqueued the last frame after get timed out.
                     if not self.queue.empty():

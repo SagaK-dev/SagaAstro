@@ -34,7 +34,8 @@ def profile_snapshot(db_path,profile_id,revision=None):
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
             queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
             reconnect_attempts=0,png_compression=None,archive_policy="eager",ring_bytes=32*1024*1024,
-            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None):
+            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None,progress=False):
+    if type(progress) is not bool:raise ValueError('invalid progress policy')
     from .video_input import frame_range,video_path
     frame_range(start_frame,end_frame)
     if (type(source) is int or capture_factory is not None) and (start_frame or end_frame is not None):
@@ -87,6 +88,8 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
                          capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts,readonly_frames=True,skip_frames=start_frame,read_limit=requested_count if recorded else None,inspect_properties=recorded)
     archive=ArchiveWorker(recorder,encode,capacity=archive_queue_capacity)
+    from .progress import ProgressControl
+    control=ProgressControl(root,progress)
     timing=TimingMonitor()
     write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),
         software_version=__version__,git_sha=None,opencv=cv.__version__,numpy=np.__version__,
@@ -101,6 +104,18 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             archive_policy=archive_policy,ring_bytes=ring_bytes,archive_image_ownership='CAPTURE_OWNED_READONLY_V1',ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
+    def publish(state='RUNNING',force=False):
+        expected=requested_count if recorded else limit
+        basis='REQUESTED_FRAME_COUNT' if expected is not None else 'UNKNOWN'
+        if expected is None and recorded and worker.source_properties:
+            total=worker.source_properties.get('frame_count')
+            if total is not None:expected=max(0,total-start_frame);basis='BACKEND_REPORTED_UNVERIFIED'
+        control.publish(state=state,processed=count,skipped=worker.skipped_frames,expected=expected,expected_basis=basis,force=force)
+    def on_idle():
+        publish()
+        return control.stop_requested()
+    if progress:worker.idle_callback=on_idle
+    publish(force=True)
     detector_seconds=tracking_seconds=log_seconds=0.
     previous=previous_shape=previous_generation=None
     reason="ERROR_OR_INTERRUPTED"
@@ -136,6 +151,10 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                     count+=1
                     components+=len(detection.blobs)
                     previous,previous_shape,previous_generation=frame.index,shape,frame.generation
+                    publish()
+                    if control.stop_requested():
+                        reason='USER_STOP'
+                        break
                     if preview:
                         display=frame.image.copy()
                         for a in linking["assignments"]:
@@ -151,12 +170,14 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                         reason="FRAME_LIMIT"
                         break
                 else:
-                    reason="REQUESTED_RANGE_END" if worker.reason=="REQUESTED_RANGE_END" else "EOF_OR_DECODE_FAILURE"
+                    reason="USER_STOP" if control.stop_requested() else "REQUESTED_RANGE_END" if worker.reason=="REQUESTED_RANGE_END" else "EOF_OR_DECODE_FAILURE"
             # Do not hide a producer failure merely because consumer hit its limit.
             if worker.error is not None: raise RuntimeError("capture worker failed") from worker.error
             log.write(json.dumps(dict(type="final_tracks",tracks=tracker.finish()),allow_nan=False)+"\n")
+        publish('FINALIZING',True)
         archive.finish(reason)
     except BaseException:
+        publish('ERROR',True)
         try:
             if not archive.closed: archive.finish("ERROR_OR_INTERRUPTED")
         except Exception: pass
@@ -185,7 +206,9 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         stage_wall_seconds=dict(detector=detector_seconds,tracking=tracking_seconds,frame_log=log_seconds),
         capture=worker.stats(),archive=archive.stats(),device_losses="NOT_ESTABLISHED",
         scientific_status="NOT_ESTABLISHED")
+    summary['progress_publication_errors']=control.errors if progress else None
     write_json(root/"summary.json",summary)
+    publish('FINISHED',True)
     return summary
 
 def main():
@@ -198,6 +221,7 @@ def main():
     parser.add_argument("--profile",help="profile UUID")
     parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
+    parser.add_argument("--progress",action="store_true",help="local progress.json and cooperative stop.request")
     parser.add_argument("--max-frames",type=int)
     parser.add_argument("--start-frame",type=int,default=0,help="zero-based decoded source index")
     parser.add_argument("--end-frame",type=int,help="exclusive decoded source index")
@@ -220,7 +244,7 @@ def main():
             result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024,queue_capacity=args.capture_queue,
-            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame)
+            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame,progress=args.progress)
         if monitor is not None:
             write_json(args.session/"resources.json",monitor.report())
     except (OSError,ValueError,RuntimeError,KeyError) as error:

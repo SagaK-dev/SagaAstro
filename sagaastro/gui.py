@@ -164,7 +164,7 @@ class Editor(tk.Toplevel):
 def run(db_path):
     root = tk.Tk()
     root.title("SagaAstro — configuration foundation")
-    root.geometry("800x510")
+    root.geometry("860x620")
     try:
         store = Store(db_path)
     except Exception as error:
@@ -255,6 +255,7 @@ def run(db_path):
                 messagebox.showerror("Restore failed", str(error), parent=root)
 
     child = None
+    active_session=None
     state = tk.StringVar(value="Observation: idle")
     archive_policy=tk.StringVar(value="eager")
     ring_mb=tk.StringVar(value="32")
@@ -262,20 +263,41 @@ def run(db_path):
     capture_queue=tk.StringVar(value="4")
     archive_queue=tk.StringVar(value="2")
     encode_workers=tk.StringVar(value="1")
+    start_frame=tk.StringVar(value="0")
+    end_frame=tk.StringVar(value="")
+    video_preview=tk.BooleanVar(value=False)
+    progress_value=tk.DoubleVar(value=0)
+    def stop_active():
+        if child is None or child.poll() is not None:return
+        from .progress import request_stop
+        try:
+            request_stop(active_session)
+            state.set("Stop requested; finalizing after current work.")
+        except (OSError,ValueError) as error:
+            messagebox.showinfo("Stop",str(error)+"; retry after session creation.",parent=root)
     def poll_child():
         nonlocal child
         if child is None:
             return
         code=child.poll()
         if code is None:
+            from .progress import read_progress
+            try:
+                p=read_progress(active_session)
+                n=p["expected_frames"];count=p["processed_frames"]
+                progress_value.set(min(100,100*count/n) if n else 0)
+                total=f" / ~{n}" if p["expected_basis"]=="BACKEND_REPORTED_UNVERIFIED" else f" / {n}" if n is not None else ""
+                state.set(f"{p['state']}: {count}{total} frames; skipped {p['skipped_source_frames']}")
+            except (OSError,ValueError,KeyError,TypeError):pass
             root.after(250,poll_child)
             return
         child=None
+        stop_button.configure(state="disabled")
         state.set(f"Observation process exited: {code}. Check summary and verify session.")
     def launch(camera):
-        nonlocal child
+        nonlocal child,active_session
         if child is not None and child.poll() is None:
-            messagebox.showinfo("Running","Stop the active preview using Q or Esc first.",parent=root)
+            messagebox.showinfo("Running","Stop the active observation first.",parent=root)
             return
         profile_id=selected()
         if not profile_id:
@@ -288,7 +310,7 @@ def run(db_path):
             source=simpledialog.askinteger("Camera","Local camera index (0–63)",minvalue=0,maxvalue=63,parent=root)
             if source is None: return
         else:
-            source=filedialog.askopenfilename(parent=root,filetypes=[("Video","*.mp4 *.avi *.mov *.mkv *.webm *.m4v"),("All files","*")])
+            source=filedialog.askopenfilename(parent=root,filetypes=[("Video","*.mp4 *.avi *.mov *.mkv *.webm *.m4v *.mts *.m2ts *.mpg *.mpeg *.wmv *.mxf *.3gp"),("All files","*")])
             if not source: return
         parent=filedialog.askdirectory(parent=root,title="Choose local session parent folder")
         if not parent: return
@@ -300,23 +322,28 @@ def run(db_path):
             return
         if not messagebox.askyesno("Start observation",
             "Open selected local input and save candidate frames and profile data locally? "
-            "The profile may contain precise coordinates. Stop with Q or Esc in the preview. "
+            "The profile may contain precise coordinates. Use Stop observation or Q/Esc in preview. "
             "Most profile fields are not yet applied.",parent=root):
             return
         try:
             record=store.get(profile_id)
-            command=observation_command(source,Path(parent)/name,store.path,profile_id,record["revision"],
+            active_session=Path(parent)/name
+            command=observation_command(source,active_session,store.path,profile_id,record["revision"],
                 archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get(),
-                capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()))
+                capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()),start_frame=0 if camera else int(start_frame.get()),
+                end_frame=None if camera or not end_frame.get().strip() else int(end_frame.get()),
+                preview=camera or video_preview.get(),progress=True)
             child=subprocess.Popen(command,shell=False)
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
             return
-        state.set("Observation running — Q/Esc in preview stops it.")
+        progress_value.set(0)
+        stop_button.configure(state="normal")
+        state.set("Opening/hashing local input…")
         root.after(250,poll_child)
     def close_root():
         if child is not None and child.poll() is None:
-            messagebox.showinfo("Observation active","Stop preview using Q/Esc before closing settings.",parent=root)
+            messagebox.showinfo("Observation active","Stop observation and wait for finalization before closing settings.",parent=root)
             return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -349,6 +376,16 @@ def run(db_path):
         ttk.Label(tuning,text=label).pack(side="left",padx=3)
         ttk.Spinbox(tuning,from_=1,to=maximum,textvariable=value,width=4).pack(side="left",padx=3)
     ttk.Label(root,text="Deferred uses decoded RAM; bigger queues may increase latency. Eager requires one PNG worker.").pack()
+    video_options=ttk.Frame(root);video_options.pack(pady=4)
+    ttk.Label(video_options,text="Recorded start frame (0-based)").pack(side="left")
+    ttk.Entry(video_options,textvariable=start_frame,width=8).pack(side="left",padx=4)
+    ttk.Label(video_options,text="End (exclusive, blank=all)").pack(side="left")
+    ttk.Entry(video_options,textvariable=end_frame,width=8).pack(side="left",padx=4)
+    ttk.Checkbutton(video_options,text="Video preview",variable=video_preview).pack(side="left",padx=4)
+    progress_bar=ttk.Progressbar(root,variable=progress_value,maximum=100,mode="determinate")
+    progress_bar.pack(fill="x",padx=12,pady=4)
+    stop_button=ttk.Button(root,text="Stop observation",command=stop_active,state="disabled")
+    stop_button.pack()
     ttk.Label(root,textvariable=state).pack(pady=4)
     refresh()
     if not profiles:
