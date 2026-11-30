@@ -45,6 +45,10 @@ def verify_session(directory):
         if recorded is not None:
             from .video_input import frame_range
             start,end=frame_range(recorded['start_frame'],recorded['end_frame_exclusive'])
+        from .video_pts import PresentationMonitor,milliseconds
+        decoder=recorded.get('decoder','opencv') if recorded else 'opencv'
+        if decoder not in ('opencv','pyav'):raise ValueError('invalid recorded decoder')
+        pts=PresentationMonitor() if decoder=='pyav' else None
         last=-1
         final=False
         with _regular(root/"analysis.jsonl").open("rb") as f:
@@ -60,6 +64,12 @@ def verify_session(directory):
                         raise ValueError("non-increasing analysis frame")
                     if recorded is not None and (index!=processed or row.get('source_frame_index')!=start+processed or (end is not None and start+processed>=end)):
                         raise ValueError('recorded source frame range mismatch')
+                    if pts is not None:
+                        stamp=row['presentation_timestamp']
+                        pts.sample(stamp)
+                        if row['media_position_ms']!=milliseconds(stamp) or row['timing_status']!=('DECODED_PTS_NOT_EXPOSURE' if stamp is not None else 'PTS_MISSING') or row['exposure_utc'] is not None:
+                            raise ValueError('presentation timestamp row mismatch')
+                    elif row.get('presentation_timestamp') is not None:raise ValueError('unexpected PTS for default decoder')
                     last=index
                     processed+=1
                 elif row["type"]=="final_tracks":
@@ -70,6 +80,8 @@ def verify_session(directory):
             errors.append("analysis incomplete or frame count mismatch")
         if recorded is not None:
             rr=summary['recorded_range']
+            if pts is not None and (rr.get('presentation_timing')!=pts.report() or rr.get('timestamp_basis')!='DECODED_PRESENTATION_TIMESTAMP'):
+                errors.append('PTS summary mismatch')
             if rr['start_frame']!=start or rr['end_frame_exclusive']!=end or rr['decoded_range_count']!=processed or rr['first_source_frame']!=(start if processed else None) or rr['last_source_frame']!=(start+processed-1 if processed else None):
                 errors.append('recorded range summary mismatch')
             limit=recorded["max_frames"]

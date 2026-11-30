@@ -7,7 +7,8 @@ from .observe import observe,profile_snapshot
 from .verify import verify_session
 
 def run_batch(videos,destination,*,snapshot=None,start_frame=0,end_frame=None,max_frames=None,
-              archive_policy="eager",pre=5,post=5,session_bytes=512*1024*1024):
+              archive_policy="eager",pre=5,post=5,session_bytes=512*1024*1024,decoder="opencv"):
+    if decoder not in ("opencv","pyav"):raise ValueError("invalid decoder")
     frame_range(start_frame,end_frame)
     if max_frames is not None and (type(max_frames) is not int or max_frames<1):
         raise ValueError("invalid frame count")
@@ -22,7 +23,7 @@ def run_batch(videos,destination,*,snapshot=None,start_frame=0,end_frame=None,ma
     root.mkdir(parents=True,exist_ok=False)
     write_json(root/"batch-plan.json",dict(format_version=1,source_names=[p.name for p in inputs],
         requested_range=dict(start_frame=start_frame,end_frame_exclusive=end_frame,max_frames=max_frames),
-        archive_policy=archive_policy,pre_frames=pre,post_frames=post,
+        decoder=decoder,archive_policy=archive_policy,pre_frames=pre,post_frames=post,
         per_session_png_byte_limit=session_bytes,source="EXPLICIT_LOCAL_FILES",
         failure_policy="CONTINUE_INDEPENDENT_INPUTS",scientific_validity="NOT_ESTABLISHED"))
     rows=[]
@@ -33,7 +34,7 @@ def run_batch(videos,destination,*,snapshot=None,start_frame=0,end_frame=None,ma
             try:
                 source=video_path(path)
                 summary=observe(source,root/name,snapshot=snapshot,start_frame=start_frame,end_frame=end_frame,
-                    limit=max_frames,archive_policy=archive_policy,pre=pre,post=post,session_bytes=session_bytes,progress=True)
+                    limit=max_frames,archive_policy=archive_policy,pre=pre,post=post,session_bytes=session_bytes,progress=True,decoder=decoder)
                 check=verify_session(root/name)
                 rr=summary["recorded_range"]
                 status=("INCONSISTENT" if check["status"]!="CONSISTENT" else
@@ -64,10 +65,11 @@ def main():
     p.add_argument("--start-frame",type=int,default=0);p.add_argument("--end-frame",type=int)
     p.add_argument("--max-frames",type=int);p.add_argument("--archive-policy",choices=("eager","deferred"),default="eager")
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
+    p.add_argument("--decoder",choices=("opencv","pyav"),default="opencv")
     a=p.parse_args()
     try:
         r=run_batch(a.videos,a.output,snapshot=profile_snapshot(a.db,a.profile,a.revision),
-                   start_frame=a.start_frame,end_frame=a.end_frame,max_frames=a.max_frames,archive_policy=a.archive_policy)
+                   start_frame=a.start_frame,end_frame=a.end_frame,max_frames=a.max_frames,archive_policy=a.archive_policy,decoder=a.decoder)
         print(json.dumps(r,indent=2,ensure_ascii=False,allow_nan=False))
         return 2 if r["failed_or_incomplete"] else 0
     except (OSError,ValueError,RuntimeError,KeyError) as e:p.exit(1,f"Batch failed: {e}\n")

@@ -13,6 +13,7 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 
 [project.optional-dependencies]
 video = ["numpy>=1.26,<3", "opencv-python>=4.10,<5"]
+pts = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "av>=14,<18"]
 astro = ["astropy>=7.0,<8", "numpy>=1.26,<3", "scipy>=1.13,<2"]
 photo = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13"]
 heif = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13", "pillow-heif>=1.0,<2"]

@@ -69,3 +69,5 @@ RAW e95169f run 46415099367 dedicated raw-smoke job 141835666091 success, Ubuntu
 Added recorded diagnostic annotated CFR MJPEG export with exact source/log hash checks and source frame mapping; new CI pending. No VFR or audio preservation.
 
 RAW e95169f 46415099367 and radiant 1c75198 46415486079 completed 27/27 each. Video overlay 2e3e377 run 46415826083 Ubuntu 244 discovered, 242 passed, 2 optional skips. Event-select export and verification added, latest CI pending.
+
+2b8e6c3 run 46416140156 completed 27/27. Optional PyAV PTS decoder and rational interval verification implemented, dedicated VFR CI pending.

@@ -90,3 +90,5 @@ e95169f run 46415099367 raw-smoke 141835666091 success (numeric Bayer and genera
 Added annotated recorded range export test, decoded output count and source/log nonmutation/hash guards; latest CI pending. Not source pixel identity or timestamp validation.
 
 46415099367 and 46415486079 completed 27/27; RAW generated DNG dedicated job 141835666091 2/2, radiant FITS geometry Ubuntu job 141836982402 243 discovered, 241 passed, 2 optional skips. 46415826083 Ubuntu job 141838139241 244 discovered, 242 passed, 2 optional skips; annotated range round-trip count and mapping passed. Event-specific export/verification and tamper tests added; new CI pending.
+
+46416140156 completed 27/27. Added exact rational PTS tests, generated VFR H264/ffprobe comparison, reanalysis and tamper verification; new CI pending.

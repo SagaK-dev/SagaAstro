@@ -17,6 +17,7 @@ class Frame:
     timing_status: str = "NOT_ESTABLISHED"
     generation: int = 0
     source_frame_index: int | None = None
+    presentation_timestamp: dict | None = None
 
 def _cv2():
     try:
