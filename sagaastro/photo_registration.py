@@ -96,14 +96,19 @@ def difference(reference,moving,matrix,*,min_delta=12.,sigma=6.,max_candidates=2
     negative=np.rint(np.clip(-residual,0,255)).astype(np.uint8);negative[~coverage]=0
     return result,aligned,positive,negative,coverage.astype(np.uint8)*255
 
-def compare_photos(reference,moving,landmark_file,destination):
+def compare_photos(reference,moving,landmark_file,destination,*,auto_method='translation'):
+    if auto_method not in ('translation','similarity') or (landmark_file is not None and auto_method!='translation'):
+        raise ValueError('invalid automatic method')
     import cv2
     a,am=load_photo(reference);b,bm=load_photo(moving)
     association=None
     if landmark_file is None:
         import json
         from .photo_auto import auto_landmarks
-        obj,association=auto_landmarks(a,b)
+        if auto_method=='similarity':
+            from .photo_similarity import similarity_landmarks
+            obj,association=similarity_landmarks(a,b)
+        else:obj,association=auto_landmarks(a,b)
         raw=json.dumps(obj,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
     else:
         with Path(landmark_file).open('rb') as f:raw=f.read(1024*1024+1)
@@ -162,14 +167,14 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("reference",type=Path);p.add_argument("moving",type=Path)
     p.add_argument("landmarks",type=Path,nargs="?");p.add_argument("destination",type=Path)
-    p.add_argument("--auto",action="store_true");p.add_argument("--verify",action="store_true")
+    p.add_argument("--auto",action="store_true");p.add_argument("--auto-method",choices=("translation","similarity"),default="translation");p.add_argument("--verify",action="store_true")
     a=p.parse_args()
     try:
         if a.verify:
             r=verify_pair(a.destination,a.reference,a.moving);print(json.dumps(r,indent=2))
             return 0 if r["status"]=="CONSISTENT" else 2
         if a.auto==(a.landmarks is not None):raise ValueError("choose explicit landmarks or --auto")
-        r=compare_photos(a.reference,a.moving,a.landmarks,a.destination)
+        r=compare_photos(a.reference,a.moving,a.landmarks,a.destination,auto_method=a.auto_method)
         print(json.dumps(dict(registration=r["registration"],difference=r["difference"]),indent=2))
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo pair failed: {e}\n")
 if __name__=="__main__":raise SystemExit(main())

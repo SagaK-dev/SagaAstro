@@ -68,3 +68,5 @@ Large-photo opt-in (48 MP source/16 MP analysis cap), explicit pixel-center mapp
 Restricted TAN FITS header-derived coordinates, withheld landmark similarity registration and signed overlap-masked pair difference added. Next automatic landmark association, realistic photometric normalization, real user imagery, RAW and video PTS/export. No independent accuracy or motion claims.
 
 Native tiled extraction opt-in; preserve pixel scale, report local threshold and incomplete boundary handling. Next cross-tile component stitching, independent real imagery and similarity association improvements.
+
+Optional bounded triangle-similarity seeds added for rotation/scale; test identity, ambiguity and search budget. Translation remains default. Next real image assessment and multi-frame stacking.
