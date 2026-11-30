@@ -109,3 +109,5 @@ Install `python -m pip install '.[photo]'` or `.[full]`. Choose Analyze photo in
 Astronomy FITS photo support: `python -m sagaastro.photo image.fits result --black 1000 --white 8000` with `.[full]`. Single primary 2-D uncompressed FITS, explicit physical-value stretch; WCS not interpreted.
 
 Optional smartphone HEIC/HEIF pixel-only support: install `.[heif]`. Decoder orientation is unverified, so catalog fitting is disabled for HEIF. No camera RAW support yet.
+
+Large photo opt-in: `python -m sagaastro.photo sky.jpg result --analysis-max-pixels 16000000`. FITS restricted TAN header coordinates and known-landmark photo pair difference (`python -m sagaastro.photo_registration reference.png moving.png landmarks.json result`) are diagnostic only. See PHOTO.md.

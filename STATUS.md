@@ -41,3 +41,5 @@ Recorded batch fc237ec run 46397093919 22/22. Added still-photo decode, point/li
 Photo smoke ee55a84 run 46401220088 Windows/macOS/Ubuntu each 8 tests successful; astronomy integration and remaining jobs pending at check. FITS primary images, same-raster astronomy tests, actual photo GUI smoke and optional pixel-only HEIF added; latest CI pending. No actual user photo or RAW/HDR/astrometry validation.
 
 Previous HEIF commit 8de7d0c run 46401789093 completed 26/26. Large 8-bit photo resize opt-in and source coordinate mapping added; latest CI pending.
+
+Large photo commit 0390834 run 46408496273 Ubuntu combined 212 discovered, 211 passed, optional HEIF skip. Restricted FITS WCS and known-landmark photo registration/difference added; latest CI pending. No real source validation.

@@ -64,3 +64,5 @@ Still-photo priority: separate pixel-only analysis from temporal detection, supp
 Photo extension: bounded FITS primary 2D reader with explicit BSCALE/BZERO mapping, optional HEIF pixel-only decode, same-raster catalog regression, photo GUI smoke. Next actual user stills, RAW/large frame handling, independent calibrated geometry and timing, real photo detection evaluation, video PTS/export. No release or hardware gate promotion.
 
 Large-photo opt-in (48 MP source/16 MP analysis cap), explicit pixel-center mapping, no resized astrometry. Next WCS diagnostic, RAW support, photo registration and real-image tests.
+
+Restricted TAN FITS header-derived coordinates, withheld landmark similarity registration and signed overlap-masked pair difference added. Next automatic landmark association, realistic photometric normalization, real user imagery, RAW and video PTS/export. No independent accuracy or motion claims.
