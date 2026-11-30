@@ -43,3 +43,5 @@ Photo smoke ee55a84 run 46401220088 Windows/macOS/Ubuntu each 8 tests successful
 Previous HEIF commit 8de7d0c run 46401789093 completed 26/26. Large 8-bit photo resize opt-in and source coordinate mapping added; latest CI pending.
 
 Large photo commit 0390834 run 46408496273 Ubuntu combined 212 discovered, 211 passed, optional HEIF skip. Restricted FITS WCS and known-landmark photo registration/difference added; latest CI pending. No real source validation.
+
+WCS commit 5662bce run 46408623029 Ubuntu 214 discovered, 213 passed, one HEIF skip; reference-pixel test passed. Added bounded automatic translation seed, pair verification and WCS metadata whitelist; new CI pending.

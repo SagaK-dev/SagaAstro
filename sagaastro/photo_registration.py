@@ -98,11 +98,18 @@ def difference(reference,moving,matrix,*,min_delta=12.,sigma=6.,max_candidates=2
 
 def compare_photos(reference,moving,landmark_file,destination):
     import cv2
-    with Path(landmark_file).open("rb") as f:raw=f.read(1024*1024+1)
-    if len(raw)>1024*1024:raise ValueError("landmarks too large")
-    obj=strict_json(raw)
-    if not isinstance(obj,dict) or set(obj)!={"training","holdout"}:raise ValueError("invalid landmarks envelope")
     a,am=load_photo(reference);b,bm=load_photo(moving)
+    association=None
+    if landmark_file is None:
+        import json
+        from .photo_auto import auto_landmarks
+        obj,association=auto_landmarks(a,b)
+        raw=json.dumps(obj,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
+    else:
+        with Path(landmark_file).open('rb') as f:raw=f.read(1024*1024+1)
+        if len(raw)>1024*1024:raise ValueError('landmarks too large')
+        obj=strict_json(raw)
+    if not isinstance(obj,dict) or set(obj)!={'training','holdout'}:raise ValueError('invalid landmarks envelope')
     if am["sha256"]==bm["sha256"]:raise ValueError("identical source files")
     if am["pixel_frame"]!="ENCODED_RASTER_UNROTATED" or bm["pixel_frame"]!="ENCODED_RASTER_UNROTATED":
         raise ValueError("registration currently requires ordinary unrotated raster photos")
@@ -111,6 +118,9 @@ def compare_photos(reference,moving,landmark_file,destination):
     result,aligned,pos,neg,mask=difference(a,b,fit["matrix_moving_to_reference"])
     root=Path(destination);root.mkdir(parents=True,exist_ok=False)
     payloads={}
+    if association is not None:
+        with (root/"landmarks.json").open("xb") as f:f.write(raw)
+        payloads["landmarks.json"]=dict(sha256=sha256(raw).hexdigest(),bytes=len(raw))
     for name,image in (("aligned.png",aligned),("positive.png",pos),("negative.png",neg),("overlap.png",mask)):
         ok,encoded=cv2.imencode(".png",image)
         if not ok:raise OSError("PNG encoding failed")
@@ -118,19 +128,48 @@ def compare_photos(reference,moving,landmark_file,destination):
         with (root/name).open("xb") as f:f.write(payload)
         payloads[name]=dict(sha256=sha256(payload).hexdigest(),bytes=len(payload))
     report=dict(format_version=1,input_kind="PHOTO_PAIR",reference=am,moving=bm,
-                landmarks_sha256=sha256(raw).hexdigest(),registration=fit,difference=result,
+                landmarks_sha256=sha256(raw).hexdigest(),association=association,registration=fit,difference=result,
                 outputs=payloads,scientific_validity="NOT_ESTABLISHED",motion="NOT_ESTABLISHED",
                 exposure_interval=None)
     write_json(root/"pair-report.json",report)
     return report
 
+def verify_pair(directory,reference=None,moving=None):
+    from .verify import _json,_regular
+    from hashlib import file_digest
+    root=Path(directory)
+    try:
+        if root.is_symlink() or not root.is_dir():raise ValueError("unsafe pair root")
+        r=_json(root/"pair-report.json")
+        if r["format_version"]!=1 or r["input_kind"]!="PHOTO_PAIR":raise ValueError("invalid pair report")
+        expected={"aligned.png","positive.png","negative.png","overlap.png"}
+        if r.get("association") is not None:expected.add("landmarks.json")
+        if set(r["outputs"])!=expected:raise ValueError("pair output set mismatch")
+        def check(path,size,digest):
+            path=_regular(Path(path))
+            if path.stat().st_size!=size:raise ValueError("file size mismatch: "+path.name)
+            with path.open("rb") as f:actual=file_digest(f,"sha256").hexdigest()
+            if actual!=digest:raise ValueError("file hash mismatch: "+path.name)
+        for name,meta in r["outputs"].items():check(root/name,meta["bytes"],meta["sha256"])
+        for path,key in ((reference,"reference"),(moving,"moving")):
+            if path is not None:check(path,r[key]["encoded_bytes"],r[key]["sha256"])
+        return dict(status="CONSISTENT",reference_checked=reference is not None,moving_checked=moving is not None,
+                    scientific_validity="NOT_ESTABLISHED")
+    except (OSError,ValueError,TypeError,KeyError) as e:return dict(status="INCONSISTENT",error=str(e))
+
 def main():
     import argparse,json
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ("reference","moving","landmarks","destination"):p.add_argument(name,type=Path)
+    p.add_argument("reference",type=Path);p.add_argument("moving",type=Path)
+    p.add_argument("landmarks",type=Path,nargs="?");p.add_argument("destination",type=Path)
+    p.add_argument("--auto",action="store_true");p.add_argument("--verify",action="store_true")
     a=p.parse_args()
     try:
+        if a.verify:
+            r=verify_pair(a.destination,a.reference,a.moving);print(json.dumps(r,indent=2))
+            return 0 if r["status"]=="CONSISTENT" else 2
+        if a.auto==(a.landmarks is not None):raise ValueError("choose explicit landmarks or --auto")
         r=compare_photos(a.reference,a.moving,a.landmarks,a.destination)
         print(json.dumps(dict(registration=r["registration"],difference=r["difference"]),indent=2))
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo pair failed: {e}\n")
-if __name__=="__main__":main()
+if __name__=="__main__":raise SystemExit(main())

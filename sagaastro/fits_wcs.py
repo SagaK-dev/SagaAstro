@@ -10,6 +10,10 @@ def inspect_header(header):
     # Only undistorted equatorial TAN is accepted in this first slice.
     if (header.get("CTYPE1"),header.get("CTYPE2"))!=("RA---TAN","DEC--TAN"):
         return dict(status="UNSUPPORTED_PROJECTION")
+    if any(key not in header for key in ("CRPIX1","CRPIX2","CRVAL1","CRVAL2")):
+        return dict(status="INCOMPLETE_WCS")
+    if not (all(key in header for key in ("CDELT1","CDELT2")) or all(key in header for key in ("CD1_1","CD1_2","CD2_1","CD2_2"))):
+        return dict(status="INCOMPLETE_WCS")
     if any(str(k).startswith(("A_","B_","AP_","BP_","PV","PS","CPDIS","DP","D2IM","DET2IM")) for k in header):
         return dict(status="UNSUPPORTED_DISTORTION")
     try:
@@ -26,8 +30,11 @@ def inspect_header(header):
             return dict(status="UNSUPPORTED_FRAME")
         # Serialize only WCS transformation cards, not full observation metadata.
         cards=w.to_header(relax=False)
+        # Only coordinate transformation keys, excluding observatory/location/time.
+        import re
+        allowed=r"(WCSAXES|CTYPE[12]|CRPIX[12]|CRVAL[12]|CUNIT[12]|CDELT[12]|PC[12]_[12]|CD[12]_[12]|RADESYS|EQUINOX|LONPOLE|LATPOLE)"
         return dict(status="HEADER_CELESTIAL_UNVERIFIED",frame=frame.name,
-                    header={k:cards[k] for k in cards if k not in ("COMMENT","HISTORY","")})
+                    header={k:cards[k] for k in cards if re.fullmatch(allowed,k)})
     except (ValueError,TypeError,RuntimeError,KeyError,OverflowError):
         return dict(status="INVALID_WCS")
 
