@@ -75,3 +75,10 @@ class LauncherTests(unittest.TestCase):
             cmd=observation_command(0,root/"session",db,str(uuid4()),1,preview=False,progress=True,dashboard=True,night_preview=True)
             self.assertIn("--dashboard",cmd);self.assertIn("--night-preview",cmd);self.assertNotIn("--preview",cmd)
             with self.assertRaises(ValueError):observation_command(0,root/"bad",db,str(uuid4()),1,preview=False,dashboard=True)
+
+    def test_sky_configuration_argv(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);db=root/"db";db.touch();sky=root/"sky config.json";sky.touch()
+            cmd=observation_command(0,root/"session",db,str(uuid4()),1,preview=False,progress=True,dashboard=True,sky_config=sky)
+            self.assertEqual(cmd[cmd.index("--sky-config")+1],str(sky.resolve()))
+            with self.assertRaises(ValueError):observation_command(0,root/"bad",db,str(uuid4()),1,sky_config=sky)

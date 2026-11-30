@@ -77,29 +77,34 @@ class LiveSky:
         self.site=tuple(site[k] for k in ("latitude_deg","longitude_deg","elevation_m"))
         self.w,self.h,self.bodies,self.anchor,self.allow_prediction=w,h,tuple(bodies),anchor,allow_prediction
         self.provenance=provenance
-        self.cached=None;self.cached_utc=None;self.cached_meta=None;self.last_utc=None
-        self.geometry_invalid=False;self.clock_invalid=False;self.retry_after=0.
+        self.cached=None;self.cached_utc=None;self.cached_meta=None
+        self.geometry_invalid=False;self.clock_invalid=False;self.retry_after=0.;self.last_time_key=None
         self.calculations=0;self.suppressed=0
     def _suppress(self,status):
         self.suppressed+=1
         return None,dict(status=status,time_basis=self.provenance["time_basis"],identification="NOT_ESTABLISHED")
-    def for_frame(self,row,shape):
+    def guard(self,row,shape):
+        """Cheap check on EVERY processed frame, before latest-only replacement."""
         if row["generation"]!=0 or list(shape[:2])!=[self.h,self.w]:self.geometry_invalid=True
-        if self.geometry_invalid:return self._suppress("GEOMETRY_CHANGED_RESTART_REQUIRED")
-        if self.clock_invalid:return self._suppress("TIME_REVERSED_RESTART_REQUIRED")
+        if self.geometry_invalid:return "GEOMETRY_CHANGED_RESTART_REQUIRED",None
+        if self.clock_invalid:return "TIME_REVERSED_RESTART_REQUIRED",None
         try:
-            if self.anchor is None:t=_utc(row["arrival_utc"])
+            if self.anchor is None:t=key=_utc(row["arrival_utc"])
             else:
                 stamp=exact_time(row["presentation_timestamp"])
-                if stamp is None:return self._suppress("MISSING_PRESENTATION_TIMESTAMP")
-                if abs(stamp)>31*86400:return self._suppress("PTS_OUTSIDE_31_DAY_BOUND")
-                # datetime has microsecond granularity; round exact rational once.
+                if stamp is None:return "MISSING_PRESENTATION_TIMESTAMP",None
+                if abs(stamp)>31*86400:return "PTS_OUTSIDE_31_DAY_BOUND",None
+                key=stamp
                 t=self.anchor+timedelta(microseconds=round(stamp*1_000_000))
         except (ValueError,TypeError,KeyError,OverflowError,AttributeError):
-            return self._suppress("INVALID_TIME")
-        if self.last_utc is not None and t<self.last_utc:
-            self.clock_invalid=True;return self._suppress("TIME_REVERSED_RESTART_REQUIRED")
-        self.last_utc=t
+            return "INVALID_TIME",None
+        if self.last_time_key is not None and (key<self.last_time_key or (self.anchor is not None and key==self.last_time_key)):
+            self.clock_invalid=True;return "TIME_REVERSED_RESTART_REQUIRED",None
+        self.last_time_key=key
+        return None,t
+    def for_frame(self,row,shape,*,checked=None):
+        status,t=self.guard(row,shape) if checked is None else checked
+        if status is not None:return self._suppress(status)
         if self.cached is None or not 0<=(t-self.cached_utc).total_seconds()<=2.:
             if monotonic()<self.retry_after:return self._suppress("PREDICTION_RETRY_DELAY")
             self.cached=None

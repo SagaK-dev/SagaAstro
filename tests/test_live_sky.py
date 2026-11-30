@@ -51,3 +51,14 @@ class PredictionTests(unittest.TestCase):
             c,r=sky.for_frame(row(30),(96,128,3));self.assertIsNot(a,c);self.assertEqual(sky.calculations,2)
             self.assertEqual(sky.for_frame(row(29),(96,128,3))[1]["status"],"TIME_REVERSED_RESTART_REQUIRED")
             self.assertEqual(sky.for_frame(row(40),(96,128,3))[1]["status"],"TIME_REVERSED_RESTART_REQUIRED")
+
+    def test_guard_detects_replaced_frame_fault(self):
+        with tempfile.TemporaryDirectory() as d:
+            p,s,_=fixture(Path(d));sky=load_live_sky(p,s,live=False,decoder="pyav")
+            def row(t):return dict(generation=0,presentation_timestamp=timestamp(t,Fraction(1,1000)))
+            self.assertIsNone(sky.guard(row(10),(96,128,3))[0])
+            # The invalid intermediate frame need not be rendered.
+            self.assertEqual(sky.guard(row(9),(96,128,3))[0],"TIME_REVERSED_RESTART_REQUIRED")
+            checked=sky.guard(row(11),(96,128,3))
+            display,status=sky.for_frame(row(11),(96,128,3),checked=checked)
+            self.assertIsNone(display);self.assertEqual(status["status"],"TIME_REVERSED_RESTART_REQUIRED")

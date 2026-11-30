@@ -119,3 +119,5 @@ Optional camera RAW: install `.[raw]` and analyze Bayer DNG/RAW as binned graysc
 Named sky photo predictions: add `--labels labels.json --bodies moon mars` to an explicit local catalog/model/profile/UTC photo analysis. `Local catalog` in desktop or `python -m sagaastro.catalog_manage stars.csv manifest.json --labels labels.json --query name` validates and searches local data. No confirmed celestial identity, official constellation dataset, or rights verification. See PHOTO.md.
 
 Opt-in Integrated dashboard in desktop shows a latest-only candidate preview and host pipeline telemetry; red preview optional. CLI `--progress --dashboard [--night-preview]`. Retains one local lossy diagnostic JPEG (possibly a non-event); not evidence. See OBSERVATION.md.
+
+Dashboard fixed-prior sky prediction: `--progress --dashboard --sky-config sky.json` or select Fixed sky config in desktop. Explicit local model, catalog, profile site and time policy required; see OBSERVATION.md. No fitted calibration or identified celestial objects.

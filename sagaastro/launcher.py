@@ -4,7 +4,8 @@ from uuid import UUID
 import sys
 
 def observation_command(source,session,db,profile,revision,*,archive_policy="eager",ring_mb=32,resource_monitor=False,
-                        capture_queue=4,archive_queue=2,encode_workers=1,start_frame=0,end_frame=None,preview=True,progress=False,decoder='opencv',dashboard=False,night_preview=False):
+                        capture_queue=4,archive_queue=2,encode_workers=1,start_frame=0,end_frame=None,preview=True,progress=False,decoder='opencv',dashboard=False,night_preview=False,sky_config=None):
+    if sky_config is not None and not dashboard:raise ValueError('sky configuration requires dashboard')
     if type(dashboard) is not bool or type(night_preview) is not bool or (dashboard and not progress) or (night_preview and not dashboard):raise ValueError('invalid dashboard policy')
     if decoder not in ('opencv','pyav') or (type(source) is int and decoder!='opencv'):raise ValueError('invalid decoder for source')
     from .video_input import frame_range,video_path
@@ -34,6 +35,10 @@ def observation_command(source,session,db,profile,revision,*,archive_policy="eag
     if progress:args.append("--progress")
     if dashboard:args.append("--dashboard")
     if night_preview:args.append("--night-preview")
+    if sky_config is not None:
+        path=Path(sky_config).resolve(strict=True)
+        if not path.is_file():raise ValueError("sky configuration must be a local file")
+        args.extend(["--sky-config",str(path)])
     if type(source) is not int:
         args.extend(["--start-frame",str(start_frame),"--decoder",decoder])
         if end_frame is not None:args.extend(["--end-frame",str(end_frame)])

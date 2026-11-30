@@ -108,3 +108,5 @@ Desktop integrated dashboard opt-in and diagnostic red preview. Next paired pace
 Dashboard resource display and paired paced transport benchmark added; actual native GUI load, real camera, long-duration soak, real astronomy data and live celestial prediction integration remain open.
 
 Fixed-prior diagnostic sky overlay added to dashboard transport. Next desktop config selection, generated recorded-video PTS integration test and actual sky validation. No inferred exposure UTC or identity.
+
+Desktop sky config and all-processed-frame suppression guards added; next actual local data, fixed-camera calibration validation, classification and long-duration tests.

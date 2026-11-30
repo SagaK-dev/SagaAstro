@@ -269,6 +269,7 @@ def run(db_path):
     video_decoder=tk.StringVar(value="opencv")
     dashboard_enabled=tk.BooleanVar(value=False)
     night_preview=tk.BooleanVar(value=False)
+    sky_config=tk.StringVar(value="")
     dashboard_window=None
     active_dashboard=False
     progress_value=tk.DoubleVar(value=0)
@@ -324,6 +325,9 @@ def run(db_path):
         dashboard=dashboard_enabled.get()
         if dashboard and not find_spec('PIL'):
             messagebox.showerror('Dependencies','Install Pillow (requirements-photo.txt) for the dashboard.',parent=root);return
+        sky_path=Path(sky_config.get()) if sky_config.get().strip() else None
+        if sky_path is not None and (not dashboard or not find_spec("astropy")):
+            messagebox.showerror("Sky predictions","Enable the dashboard and install requirements-astro.txt.",parent=root);return
         if night_preview.get() and not dashboard:
             messagebox.showerror('Dashboard','Red preview requires integrated dashboard.',parent=root);return
         if camera:
@@ -352,7 +356,7 @@ def run(db_path):
                 archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get(),
                 capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()),start_frame=0 if camera else int(start_frame.get()),
                 end_frame=None if camera or not end_frame.get().strip() else int(end_frame.get()),
-                preview=(camera or video_preview.get()) and not dashboard,progress=True,decoder="opencv" if camera else video_decoder.get(),dashboard=dashboard,night_preview=night_preview.get())
+                preview=(camera or video_preview.get()) and not dashboard,progress=True,decoder="opencv" if camera else video_decoder.get(),dashboard=dashboard,night_preview=night_preview.get(),sky_config=sky_path)
             child=subprocess.Popen(command,shell=False)
             active_dashboard=dashboard
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
@@ -443,6 +447,14 @@ def run(db_path):
         from .dashboard_gui import DashboardWindow
         dashboard_window=DashboardWindow(root,active_session,child,lambda c=child,s=active_session:stop_active(c,s))
     ttk.Button(dashboard_options,text="Show dashboard",command=show_dashboard).pack(side="left",padx=4)
+    sky_options=ttk.Frame(root);sky_options.pack(pady=4,fill="x",padx=12)
+    ttk.Label(sky_options,text="Fixed sky config (optional)").pack(side="left",padx=3)
+    ttk.Entry(sky_options,textvariable=sky_config).pack(side="left",fill="x",expand=True,padx=3)
+    def choose_sky():
+        path=filedialog.askopenfilename(parent=root,filetypes=[("JSON","*.json")])
+        if path:sky_config.set(path)
+    ttk.Button(sky_options,text="Browse",command=choose_sky).pack(side="left",padx=3)
+    ttk.Button(sky_options,text="Clear",command=lambda:sky_config.set("")).pack(side="left",padx=3)
     video_tools=ttk.Frame(root);video_tools.pack(pady=4)
     ttk.Label(video_tools,text="Recorded decoder:").pack(side="left")
     ttk.Combobox(video_tools,textvariable=video_decoder,values=("opencv","pyav"),state="readonly",width=10).pack(side="left",padx=4)

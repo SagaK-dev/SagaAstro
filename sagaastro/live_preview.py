@@ -56,13 +56,14 @@ class PreviewPublisher:
             if self.closing:return
             self.offered+=1
             if self.pending is not None:self.replaced+=1
-            self.pending=(image,row,telemetry)
+            checked=self.sky.guard(row,image.shape) if self.sky is not None else None
+            self.pending=(image,row,telemetry,checked)
             self.cv.notify()
     def _write(self,item):
         import cv2
         from shutil import disk_usage
-        image,row,telemetry=item
-        sky_display,sky_status=self.sky.for_frame(row,image.shape) if self.sky is not None else (None,None)
+        image,row,telemetry,checked=item
+        sky_display,sky_status=self.sky.for_frame(row,image.shape,checked=checked) if self.sky is not None else (None,None)
         out=render_preview(image,row["detection"]["blobs"],row["tracking"]["assignments"],self.night,sky_display)
         ok,encoded=cv2.imencode(".jpg",out,[cv2.IMWRITE_JPEG_QUALITY,75])
         if not ok or encoded.nbytes>MAX_JPEG:raise ValueError("preview encoding budget")
