@@ -65,6 +65,10 @@ def main():
             provenance=json.loads((session/"session.json").read_text())["dashboard_preview"]["sky"]
             assert provenance["catalog"]["sha256"]==digest
             assert provenance["configuration_sha256"]==hashlib.sha256(config.read_bytes()).hexdigest()
+            win.show_sky();root.update()
+            entries=[win.sky_table.item(i,"values") for i in win.sky_table.get_children()]
+            assert any(row[0]=="Fixture" and row[1]=="fixture" for row in entries),entries
+            assert "not" in win.sky_window.title().lower()
             win.close()
         finally:
             if child.poll() is None:child.terminate();child.wait(timeout=10)

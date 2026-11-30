@@ -116,3 +116,5 @@ Dashboard GUI smoke covers real local child process, 60-frame generated video, f
 Live sky tests cover explicit PTS-zero UTC, path and decoder guards, shape change latch, offline predicted positions, bounded cache and reversed time suppression. New CI pending; real hardware and sky accuracy unverified.
 
 Live sky integration smoke checks source-raster projected synthetic catalog star, PTS-derived UTC, preview status and provenance, exact detection/tracking/PTS and archived PNG hash equivalence. No actual sky data, independent astrometry or hardware acceptance. CI pending.
+
+46429162900 Ubuntu 141883972550 259 discovered/257 passed/2 optional skips, cache and time guard passed. 46429463839 Ubuntu 141885036922 261 discovered/259 passed/2 skips; live-sky-smoke 141885036688 LIVE_SKY_GUI_SMOKE_PASS (16 generated recorded frames, PTS anchor, source star coordinates within 0.1 px of synthetic center, exact semantic and PNG hash parity). Added preflight failure and repeat/generation guards, predicted objects table smoke; newest CI pending. Not independent astrometry.

@@ -121,3 +121,5 @@ Named sky photo predictions: add `--labels labels.json --bodies moon mars` to an
 Opt-in Integrated dashboard in desktop shows a latest-only candidate preview and host pipeline telemetry; red preview optional. CLI `--progress --dashboard [--night-preview]`. Retains one local lossy diagnostic JPEG (possibly a non-event); not evidence. See OBSERVATION.md.
 
 Dashboard fixed-prior sky prediction: `--progress --dashboard --sky-config sky.json` or select Fixed sky config in desktop. Explicit local model, catalog, profile site and time policy required; see OBSERVATION.md. No fitted calibration or identified celestial objects.
+
+Use `python -m sagaastro.live_sky_check sky.json --db profiles.sqlite3 --profile PROFILE_ID` for hypothetical recorded PTS-zero preflight; add `--camera --utc <explicit UTC>` for hypothetical live preflight. Dashboard Predicted objects lists names and source pixels (not observed identity).

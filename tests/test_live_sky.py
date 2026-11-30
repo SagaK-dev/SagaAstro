@@ -62,3 +62,30 @@ class PredictionTests(unittest.TestCase):
             checked=sky.guard(row(11),(96,128,3))
             display,status=sky.for_frame(row(11),(96,128,3),checked=checked)
             self.assertIsNone(display);self.assertEqual(status["status"],"TIME_REVERSED_RESTART_REQUIRED")
+
+    def test_host_preflight_and_offline_failure(self):
+        from sagaastro.live_sky_check import check_config
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            p,s,_=fixture(Path(d),basis=HOST)
+            r=check_config(p,s,camera=True,utc="2020-01-01T09:00:00+09:00")
+            self.assertEqual(r["status"],"PREDICTED_FIXED_PRIOR_NOT_CALIBRATED")
+            self.assertEqual(r["prediction"]["frame_utc"],"2020-01-01T00:00:00+00:00")
+            self.assertEqual(r["scope"],"HYPOTHETICAL_TIME_NO_CAMERA_OR_SESSION")
+            with self.assertRaises(ValueError):check_config(p,s,camera=True)
+            with patch("sagaastro.catalog.predict",side_effect=ValueError("fixture EOP failure")):
+                r=check_config(p,s,camera=True,utc="2020-01-01T00:00:00Z")
+            self.assertEqual(r["status"],"OFFLINE_PREDICTION_UNAVAILABLE")
+            self.assertIsNone(r["predicted_count"])
+    def test_recorded_preflight_repeat_and_generation(self):
+        from sagaastro.live_sky_check import check_config
+        with tempfile.TemporaryDirectory() as d:
+            p,s,_=fixture(Path(d))
+            stamp=timestamp(5,Fraction(1,10))
+            r=check_config(p,s,stamp=stamp)
+            self.assertEqual(r["prediction"]["frame_utc"],"2020-01-01T00:00:00.500000+00:00")
+            sky=load_live_sky(p,s,live=False,decoder="pyav")
+            row=dict(generation=0,presentation_timestamp=stamp)
+            self.assertIsNone(sky.guard(row,(96,128,3))[0])
+            self.assertEqual(sky.guard(row,(96,128,3))[0],"TIME_REVERSED_RESTART_REQUIRED")
+            self.assertEqual(sky.guard(dict(row,generation=1),(96,128,3))[0],"GEOMETRY_CHANGED_RESTART_REQUIRED")

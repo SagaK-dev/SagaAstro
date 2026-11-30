@@ -95,3 +95,5 @@ ef69370 run 46426478961 Ubuntu astronomy 254 discovered/252 passed/2 optional sk
 f878d87 run 46427671733 last checked 24/30 success, 6 macOS queued. Added opt-in fixed-prior live sky predictor with explicit time/geometry/label provenance; new CI pending.
 
 Fixed-prior live sky GUI configuration and all-processed-frame geometry/clock guards implemented; dedicated generated recorded PyAV/Tk integration smoke added. CI pending.
+
+936ca3e run 46429162900 Ubuntu astronomy 259 discovered/257 passed/2 optional skips; 95ad7ec run 46429463839 Ubuntu astronomy 261 discovered/259 passed/2 skips; live-sky-smoke passed. Added preflight tool and predicted object table, newest CI pending.

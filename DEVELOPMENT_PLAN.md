@@ -110,3 +110,5 @@ Dashboard resource display and paired paced transport benchmark added; actual na
 Fixed-prior diagnostic sky overlay added to dashboard transport. Next desktop config selection, generated recorded-video PTS integration test and actual sky validation. No inferred exposure UTC or identity.
 
 Desktop sky config and all-processed-frame suppression guards added; next actual local data, fixed-camera calibration validation, classification and long-duration tests.
+
+Preflight CLI and predicted-object list reduce configuration errors; real catalog rights, physical camera geometry/clock validation, classification and long-duration hardware acceptance remain open.
