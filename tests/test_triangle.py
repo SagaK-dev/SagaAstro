@@ -29,3 +29,9 @@ class TriangleTests(unittest.TestCase):
         self.assertIsNone(r["best"])
     def test_invalid_limits(self):
         with self.assertRaises(ValueError): triangle_seed(self.c,self.sources[:2],self.catalog)
+
+    def test_original_source_index(self):
+        saturated=PointSource(80,80,5,255,255,1,0,True)
+        r=triangle_seed(self.c,[saturated]+self.sources,self.catalog)
+        self.assertEqual(r["status"],"HYPOTHESIS_ONLY")
+        self.assertEqual(sorted(a["source_index"] for a in r["best"]["associations"]),list(range(1,7)))

@@ -2,23 +2,13 @@
 
 | Area | Status |
 |---|---|
-| Requirements traceability / proposed architecture | Draft |
-| Typed config / local SQLite profiles | Implemented, verification pending |
-| Eight-step preliminary editor | Implemented, GUI smoke test NOT_RUN |
-| Local runtime inventory | Implemented; GPU and Windows RAM unknown |
-| Camera discovery | Explicit limited-index OpenCV probe prototype; real devices NOT_RUN |
-| Validated draft save/resume, JSON exchange, backup and non-destructive recovery | Implemented; new CI pending |
-| Full schema migrations / per-field provenance | NOT_IMPLEMENTED |
-| Local file / camera capture and per-frame positive transient extraction | Experimental CLI, mocked/synthetic tests added; CI pending |
-| M2.2–5 bounded producer, heuristic tracks, PNG evidence and partial profile application | Implemented; run 46268624089 passed all 9 jobs; review fixes and verifier CI pending |
-| Desktop observation launcher (separate process/preview) | Implemented; GUI smoke NOT_RUN |
-| Bounded archive worker, opt-in reconnect, host timing diagnostics | Implemented; CI pending; real camera NOT_RUN |
-| Integrated rendering, full profile application | NOT_IMPLEMENTED |
-| Offline time/ICRS/AltAz calculation and ideal camera projections | Prototype; CI pending; independent accuracy NOT_ESTABLISHED |
-| Known-correspondence attitude fit and withheld residual diagnostic | Prototype; CI pending; calibration NOT_ESTABLISHED |
-| Blind plate solving, distortion, calibrated overlay, catalogs, classification, shower inference | NOT_IMPLEMENTED |
-| Scientific validity | NOT_ESTABLISHED |
-| Real hardware / throughput / latency | NOT_RUN |
-| Automated tests | Baseline 0c7ae96 run 46268908985 passed 9/9; latest CI pending |
+| M0–M1 configuration, profile revisions, drafts, exchange and recovery | Implemented; cross-platform tests; full GUI/migrations/provenance open |
+| M2 capture, tracking, archive and observation launcher | Implemented prototype; mock/synthetic/encoded replay tests; real hardware/GUI NOT_RUN |
+| M3.1 offline time and ICRS/AltAz | Prototype; final IERS-B coverage only; independent accuracy NOT_ESTABLISHED |
+| M3.2 ideal/restricted distorted optical models and fixed-attitude intrinsics | Implemented prototype; synthetic tests |
+| M3.3 manual and RANSAC attitude fit, withheld diagnostics, bounded triangle hypotheses | Prototype; no VALID calibration; all-sky solving NOT_IMPLEMENTED |
+| M4 local declared-provenance catalog, point sources, predicted/associated diagnostic overlay | Prototype; actual catalog licensing and real-sky identification NOT_ESTABLISHED |
+| Real meteor classification and shower association | NOT_IMPLEMENTED |
+| Real hardware, GUI smoke, long duration, performance, independent scientific validation | NOT_RUN / NOT_ESTABLISHED |
 
-No scientific or hardware performance claim is supported by M0.
+CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job); c8f4d80 run 46368670185 12/12; 7d197cb run 46368876874 12/12. Subsequent changes require their own CI. Latest PR description records checked run IDs.

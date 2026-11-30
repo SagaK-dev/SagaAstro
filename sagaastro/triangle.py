@@ -16,7 +16,9 @@ def triangle_seed(camera,sources,catalog_directions,*,triangle_gate_deg=.08,
         raise ValueError("invalid angular gate")
     if type(max_hypotheses) is not int or not 1<=max_hypotheses<=4096:
         raise ValueError("invalid hypothesis limit")
-    sources=[s for s in sources if not s.saturated]
+    indexed=[(i,s) for i,s in enumerate(sources) if not s.saturated]
+    source_indices=[i for i,_ in indexed]
+    sources=[s for _,s in indexed]
     rows=list(catalog_directions)
     if not 4<=len(sources)<=16 or not 4<=len(rows)<=40:
         raise ValueError("requires 4–16 unsaturated sources and 4–40 catalog directions")
@@ -41,7 +43,7 @@ def triangle_seed(camera,sources,catalog_directions,*,triangle_gate_deg=.08,
         return sorted(result)
     cs=signatures(cam); ws=signatures(world)
     first=[x[0][0] for x in ws]
-    tested=0; best=None; runner=None
+    tested=0; candidates={}
     threshold=np.cos(np.radians(match_gate_deg))
     for lengths,ci in cs:
         lo=bisect_left(first,lengths[0]-triangle_gate_deg)
@@ -63,13 +65,13 @@ def triangle_seed(camera,sources,catalog_directions,*,triangle_gate_deg=.08,
             rms=float(np.sqrt(np.mean([np.degrees(np.arccos(np.clip(dots[i,j],-1,1)))**2 for i,j in pairs])))
             key=(len(pairs),-rms)
             candidate=(key,r,pairs,rms)
-            # Distinct catalog associations, rather than repeated triangle seeds.
-            if best is None or key>best[0]:
-                if best is not None and best[2]!=pairs:
-                    if runner is None or best[0]>runner[0]: runner=best
-                best=candidate
-            elif pairs!=best[2] and (runner is None or key>runner[0]):
-                runner=candidate
+            identity=tuple(pairs)
+            prior=candidates.get(identity)
+            if prior is None or key>prior[0]:
+                candidates[identity]=candidate
+    ranked=sorted(candidates.values(),key=lambda v:v[0],reverse=True)
+    best=ranked[0] if ranked else None
+    runner=ranked[1] if len(ranked)>1 else None
     if best is None:
         return dict(status="NO_CONSENSUS",hypotheses_tested=tested,best=None,
                     calibration_state="NOT_ESTABLISHED")
@@ -78,5 +80,5 @@ def triangle_seed(camera,sources,catalog_directions,*,triangle_gate_deg=.08,
                     calibration_state="NOT_ESTABLISHED")
     return dict(status="HYPOTHESIS_ONLY",hypotheses_tested=tested,
                 best=dict(rotation_camera_to_enu=best[1].tolist(),rms_deg=best[3],
-                          associations=[dict(source_index=i,catalog_id=rows[j]["id"]) for i,j in best[2]]),
+                          associations=[dict(source_index=source_indices[i],catalog_id=rows[j]["id"]) for i,j in best[2]]),
                 calibration_state="NOT_ESTABLISHED",holdout_status="NOT_RUN")

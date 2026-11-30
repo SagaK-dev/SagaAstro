@@ -60,7 +60,7 @@ def context_status(report,snapshot,*,camera_generation=None,source_sha256=None):
     return dict(status="CONTEXT_MISMATCH" if mismatch else "CONTEXT_MATCH_DIAGNOSTIC_ONLY",
                 differences=mismatch,calibration_state="NOT_ESTABLISHED")
 
-def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,gate_px=5):
+def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,gate_px=5,overlay=None):
     import cv2,numpy as np
     def bounded(path,n):
         with Path(path).open("rb") as f: data=f.read(n+1)
@@ -70,7 +70,8 @@ def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,g
     image_bytes=bounded(image_path,32*1024*1024)
     image=cv2.imdecode(np.frombuffer(image_bytes,dtype=np.uint8),cv2.IMREAD_COLOR)
     if image is None: raise ValueError("image decode failed")
-    data=json.loads(bounded(model_path,64*1024))
+    model_bytes=bounded(model_path,64*1024)
+    data=json.loads(model_bytes)
     if set(data)!={"camera","orientation"}: raise ValueError("expected camera and orientation")
     camera=DistortedCamera(**data["camera"])
     orientation=Orientation(**data["orientation"])
@@ -83,9 +84,15 @@ def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,g
         prediction_provenance={k:v for k,v in predictions.items() if k!="stars"},
         context=dict(profile_id=snapshot["profile_id"],profile_revision=snapshot["revision"],
                      config_sha256=digest_json(snapshot["config"]),camera_generation=None,
-                     image_sha256=sha256(image_bytes).hexdigest(),utc=utc,
+                     image_sha256=sha256(image_bytes).hexdigest(),model_sha256=sha256(model_bytes).hexdigest(),utc=utc,
                      time_status="CALLER_SUPPLIED_UNVERIFIED",image_shape=list(image.shape)),
         scientific_validity="NOT_ESTABLISHED")
+    if overlay is not None:
+        if Path(overlay).resolve()==Path(output).resolve() or Path(overlay).exists() or Path(output).exists():
+            raise FileExistsError("diagnostic outputs must be separate new files")
+        from .overlay import save_overlay
+        save_overlay(overlay,image,report)
+        report["overlay_status"]="DIAGNOSTIC_PNG_WRITTEN"
     write_json(output,report)
     return report
 
@@ -96,11 +103,12 @@ def main():
     p.add_argument("--utc",required=True)
     p.add_argument("--profile",required=True)
     p.add_argument("--revision",type=int)
+    p.add_argument("--overlay",type=Path,help="optional new annotated PNG (not calibrated)")
     p.add_argument("--gate-px",type=float,default=5)
     a=p.parse_args()
     try:
         r=run(a.image,a.output,a.catalog,a.manifest,a.model,a.utc,
-              profile_snapshot(a.db,a.profile,a.revision),gate_px=a.gate_px)
+              profile_snapshot(a.db,a.profile,a.revision),gate_px=a.gate_px,overlay=a.overlay)
         print(r["diagnostic"])
         return 0 if r["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS" else 1
     except (ValueError,TypeError,KeyError,OSError,ImportError) as e:

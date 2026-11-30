@@ -32,3 +32,5 @@ NOT_ESTABLISHED state; never overwrites an existing output.
 
 ## Restricted distortion and intrinsic fit
 Brown radial k1/k2 + tangential p1/p2 for pinhole, radial k1/k2 on equidistant normalized angle for fisheye. Conservative derivative bound restricts the circular domain to ensure a unique inverse; stronger real distortions may be refused. Fixed known attitude least squares estimates focal length, optical center and coefficients using training only. This is not joint attitude/intrinsics fitting or validated real-lens calibration. SciPy is optional via requirements-astro.txt.
+
+Point-source extraction, prior-guided associations, bounded angular triangle hypotheses, and a local image diagnostic are described in PLATE_DIAGNOSTIC.md. Neither a synthetic residual gate pass nor a matched context creates VALID calibration.

@@ -30,3 +30,5 @@ Baseline 0c7ae96 run 46268908985: 9/9 success, 60 tests per video job, generated
 M3 tests cover J2000 JD, approximate GMST sanity, coordinate roundtrip, angular-distance references, invalid input, final IERS coverage, ideal optical geometry. Not independent astrometric accuracy validation. New CI pending.
 
 M2.6 commit 229f98c run 46367708817 completed successfully (9/9 jobs). Manual known-correspondence alignment adds synthetic rotation recovery, wrong withheld input, overlap, degeneracy and reflection tests. No real star matching or independent validation.
+
+M3.2 distortion/intrinsics run 46368670185 and point-source/catalog/matching run 46368876874 each completed successfully (12/12). Triangle and integrated plate diagnostics, overlay, context checks and local synthetic image/csv replay added; latest CI pending. No actual star catalog or independent measured sky image used.

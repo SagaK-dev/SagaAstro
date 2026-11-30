@@ -27,3 +27,6 @@ acceptance gates are met. No automatic deletion or external data transfer.
 M2.6 archive/reconnect/clock diagnostics implemented; real camera, integrated GUI, full disk limits and real replay still open. M3.1 offline final-IERS coordinate calculation and M3.2 ideal projections are early slices only; independent reference and real calibration tests are required before release. M3.3 must bind valid calibrated solutions to profile revision, camera generation and verified source time.
 
 M3.3 preliminary manual alignment fits fixed-intrinsics attitude with separate withheld correspondences. Next: lens distortion and intrinsic fit, catalog extraction/matching, real sky-image fixtures, provenance binding and validity gate. No VALID solution is generated yet.
+
+## M3.2–M4 implementation slice
+Restricted distortion, known-attitude intrinsic fitting, source extraction, local catalog import/prediction, prior-guided mutual matches, robust training fit, withheld diagnostics and small-subset triangle hypotheses implemented. Next gate: real licensed catalog, current-date IERS quality handling, joint fit with measured optics, independent references and real images, robust all-sky index, session generation binding and calibrated overlay. Continue M4 solar-system/shower catalogs only with provenance and independent comparisons.

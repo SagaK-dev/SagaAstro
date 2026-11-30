@@ -24,7 +24,14 @@ def load_catalog(csv_path,manifest_path):
         if len(data)>limit: raise ValueError("catalog input exceeds size limit")
         return data
     data=read(csv_path,16*1024*1024)
-    manifest=json.loads(read(manifest_path,64*1024))
+    def unique(pairs):
+        result={}
+        for k,v in pairs:
+            if k in result: raise ValueError("duplicate manifest key")
+            result[k]=v
+        return result
+    manifest_data=read(manifest_path,64*1024)
+    manifest=json.loads(manifest_data,object_pairs_hook=unique)
     required={"name","version","source_url","license","frame","epoch","sha256"}
     if not isinstance(manifest,dict) or set(manifest)!=required or any(not isinstance(v,str) or not v.strip() for v in manifest.values()):
         raise ValueError("invalid catalog manifest")
@@ -47,7 +54,7 @@ def load_catalog(csv_path,manifest_path):
         stars.append(Star(key,ra,dec,mag)); seen.add(key)
         if len(stars)>100000: raise ValueError("catalog row limit exceeded")
     if not stars: raise ValueError("empty catalog")
-    return Catalog(tuple(stars),dict(manifest,license_status="DECLARED_NOT_VERIFIED",
+    return Catalog(tuple(stars),dict(manifest,manifest_sha256=sha256(manifest_data).hexdigest(),license_status="DECLARED_NOT_VERIFIED",
                                      proper_motion="NOT_MODELED"))
 
 def search(catalog,query):
