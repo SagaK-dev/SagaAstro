@@ -98,3 +98,5 @@ Desktop decoder selection and annotated export window, PTS evidence cross-bindin
 Optional named sky overlay from hash-bound local catalog labels and offline solar-system predictions; no official constellation data bundled. Next desktop controls, actual synthetic raster integration, real-sky acceptance.
 
 Named sky desktop integration, tentative star/planet conflict rejection and synthetic integration. Next local catalog management, real labeled imagery, actual capture sky overlay, and explicit exposure timing. No official constellation dataset bundled.
+
+Local catalog browser and bounded structural search added. Actual catalog data import, rights review and real-sky evaluation remain operator tasks; no auto-download.

@@ -100,3 +100,5 @@ Extended generated VFR fixture to check FFV1 output relative timestamps with ffp
 46419573119 completed 28/28. Named display tests cover catalog hash binding, duplicate segment, ambiguity, horizon and FOV, prediction-only planets; new CI pending.
 
 Named sky synthetic integration now checks fitted model, catalog names/chords, two offline solar predictions, named overlay tamper detection and virtual-display photo GUI. New CI pending. No real observation accuracy claim.
+
+46424661165 Ubuntu astronomy 141868419106 249 discovered/247 passed/2 optional skips; named prediction separation and catalog binding tests passed. Added name search/count/truncation/hash regression; latest CI pending.

@@ -358,7 +358,8 @@ def run(db_path):
         from .photo_gui import PhotoWindow
         from .photo_series_gui import PhotoSeriesWindow
         from .video_export_gui import VideoExportWindow
-        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow)) and w.pending for w in root.winfo_children()):
+        from .catalog_gui import CatalogWindow
+        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow,CatalogWindow)) and w.pending for w in root.winfo_children()):
             messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -420,6 +421,8 @@ def run(db_path):
     ttk.Combobox(video_tools,textvariable=video_decoder,values=("opencv","pyav"),state="readonly",width=10).pack(side="left",padx=4)
     from .video_export_gui import VideoExportWindow
     ttk.Button(video_tools,text="Export annotated video",command=lambda:VideoExportWindow(root)).pack(side="left",padx=4)
+    from .catalog_gui import CatalogWindow
+    ttk.Button(video_tools,text="Local catalog",command=lambda:CatalogWindow(root)).pack(side="left",padx=4)
     progress_bar=ttk.Progressbar(root,variable=progress_value,maximum=100,mode="determinate")
     progress_bar.pack(fill="x",padx=12,pady=4)
     stop_button=ttk.Button(root,text="Stop observation",command=stop_active,state="disabled")

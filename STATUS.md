@@ -79,3 +79,5 @@ Added same-decoder CFR output, event trigger rational PTS and restricted exact 1
 bc03b41 run 46419573119 completed 28/28. Added optional catalog-bound display names, caller-declared constellation segments and solar-system predicted positions; CI pending.
 
 Added named photo GUI controls, separate detected crosses and conservative star/planet conflict suppression; new CI pending. Names/segments remain caller supplied; real data not validated.
+
+Named overlay b0206d5 run 46424661165 Ubuntu astronomy 249 discovered/247 passed/2 optional skips. Added read-only local catalog browser and CLI search; latest CI pending.
