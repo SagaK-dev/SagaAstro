@@ -77,3 +77,5 @@ Added same-decoder CFR output, event trigger rational PTS and restricted exact 1
 2ed3444 run 46418943116 completed 28/28; generated VFR input exact PTS passed. cf9ae56 run 46419226897 dedicated PTS smoke success including VFR output. Added decoder selection and annotated export GUI, PTS evidence consistency and compatibility guard; latest CI pending.
 
 bc03b41 run 46419573119 completed 28/28. Added optional catalog-bound display names, caller-declared constellation segments and solar-system predicted positions; CI pending.
+
+Added named photo GUI controls, separate detected crosses and conservative star/planet conflict suppression; new CI pending. Names/segments remain caller supplied; real data not validated.

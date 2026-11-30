@@ -96,3 +96,5 @@ Restricted exact millisecond grid VFR export, re-decode timestamps and mapping v
 Desktop decoder selection and annotated export window, PTS evidence cross-binding, legacy CFR verification compatibility. Next named celestial object overlays, real-sky validation, HDR/rotation and physical timing, wider VFR grids and installers.
 
 Optional named sky overlay from hash-bound local catalog labels and offline solar-system predictions; no official constellation data bundled. Next desktop controls, actual synthetic raster integration, real-sky acceptance.
+
+Named sky desktop integration, tentative star/planet conflict rejection and synthetic integration. Next local catalog management, real labeled imagery, actual capture sky overlay, and explicit exposure timing. No official constellation dataset bundled.

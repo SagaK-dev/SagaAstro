@@ -9,7 +9,7 @@ from uuid import uuid4
 class PhotoWindow(tk.Toplevel):
     def __init__(self,parent,snapshot=None):
         super().__init__(parent)
-        self.title("SagaAstro — Analyze photo");self.geometry("760x620")
+        self.title("SagaAstro — Analyze photo");self.geometry("820x820")
         self.snapshot=snapshot;self.result=Queue(1);self.pending=False;self.preview=None
         self.source=tk.StringVar();self.output=tk.StringVar();self.utc=tk.StringVar()
         self.black=tk.StringVar();self.white=tk.StringVar();self.status=tk.StringVar(value="Select a local photo")
@@ -31,6 +31,18 @@ class PhotoWindow(tk.Toplevel):
         ttk.Checkbutton(self,text='Stitch connected long lines across native tiles',variable=self.stitch).pack()
         self.resize=tk.BooleanVar(value=False)
         ttk.Checkbutton(self,text="Large 8-bit photo: reduce analysis to <= 16 MP (pixel-only if resized)",variable=self.resize).pack()
+        astronomy=ttk.LabelFrame(self,text="Optional sky predictions (local catalog / model, explicit UTC and site)")
+        astronomy.pack(fill="x",padx=12,pady=4)
+        self.catalog=tk.StringVar();self.manifest=tk.StringVar();self.model=tk.StringVar();self.labels=tk.StringVar()
+        for label,var in (("Catalog CSV",self.catalog),("Manifest JSON",self.manifest),("Camera model JSON",self.model),("Names/segments JSON",self.labels)):
+            row=ttk.Frame(astronomy);row.pack(fill="x",padx=4,pady=2)
+            ttk.Label(row,text=label,width=20).pack(side="left");ttk.Entry(row,textvariable=var).pack(side="left",fill="x",expand=True)
+            ttk.Button(row,text="Browse",command=lambda v=var:self.choose_local(v)).pack(side="left",padx=3)
+        self.gaia=tk.BooleanVar(value=False);self.bodies=tk.StringVar()
+        row=ttk.Frame(astronomy);row.pack(fill="x",padx=4,pady=2)
+        ttk.Checkbutton(row,text="Gaia DR3",variable=self.gaia).pack(side="left")
+        ttk.Label(row,text="Bodies (space-separated, e.g. moon mars)").pack(side="left",padx=4)
+        ttk.Entry(row,textvariable=self.bodies).pack(side="left",fill="x",expand=True)
         self.button=ttk.Button(self,text="Analyze photo",command=self.start);self.button.pack(pady=4)
         ttk.Label(self,textvariable=self.status,wraplength=710).pack(padx=12,pady=4)
         self.image_label=ttk.Label(self);self.image_label.pack(expand=True)
@@ -40,6 +52,9 @@ class PhotoWindow(tk.Toplevel):
     def choose_photo(self):
         p=filedialog.askopenfilename(parent=self,filetypes=[("Photo","*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp *.fit *.fits *.fts *.heic *.heif *.dng *.cr2 *.cr3 *.nef *.arw *.raf *.orf *.rw2"),("All files","*")])
         if p:self.source.set(p)
+    def choose_local(self,var):
+        p=filedialog.askopenfilename(parent=self)
+        if p:var.set(p)
     def choose_parent(self):
         p=filedialog.askdirectory(parent=self)
         if p:self.output.set(p)
@@ -54,6 +69,15 @@ class PhotoWindow(tk.Toplevel):
             utc=explicit_utc(self.utc.get().strip() or None)
             black=float(self.black.get()) if self.black.get().strip() else None
             white=float(self.white.get()) if self.white.get().strip() else None
+            catalog,manifest,model,labels=[Path(v.get()) if v.get().strip() else None for v in (self.catalog,self.manifest,self.model,self.labels)]
+            gaia=self.gaia.get();bodies=tuple(self.bodies.get().lower().split())
+            if any(x is not None for x in (catalog,manifest,model,labels)) or bodies or gaia:
+                if not all(x is not None and x.is_file() for x in (catalog,manifest,model)) or self.snapshot is None or utc is None:
+                    raise ValueError("sky predictions require local catalog, manifest, model, profile and UTC")
+                if labels is not None and not labels.is_file():raise ValueError("select a local label file")
+                from .ephemeris import BODIES
+                if len(set(bodies))!=len(bodies) or any(b not in BODIES for b in bodies):raise ValueError("invalid or duplicate solar system body")
+                if self.tiles.get() or self.resize.get():raise ValueError("sky predictions require native untiled analysis")
         except (OSError,ValueError) as e:messagebox.showerror("Photo settings",str(e),parent=self);return
         if self.tiles.get() and self.resize.get():
             messagebox.showerror('Photo settings','Choose tiled or resized analysis, not both.',parent=self);return
@@ -66,7 +90,7 @@ class PhotoWindow(tk.Toplevel):
         def work():
             try:
                 from .photo import analyze_photo,verify_photo
-                r=analyze_photo(source,target,utc=utc,black=black,white=white,snapshot=self.snapshot,analysis_max_pixels=limit,tile_size=tile,stitch=stitch)
+                r=analyze_photo(source,target,utc=utc,black=black,white=white,snapshot=self.snapshot,analysis_max_pixels=limit,tile_size=tile,stitch=stitch,catalog_path=catalog,manifest_path=manifest,model_path=model,labels_path=labels,gaia=gaia,bodies=bodies)
                 check=verify_photo(target,source)
                 self.result.put((target,r,check,None))
             except Exception as e:self.result.put((None,None,None,str(e)))
@@ -80,7 +104,8 @@ class PhotoWindow(tk.Toplevel):
         self.status.set(f"{len(r['point_sources'])} points, {len(r['linear_features']['candidates'])} lines; {check['status']}\n{target}")
         try:
             from PIL import Image,ImageTk
-            with Image.open(target/"overlay.png") as img:
+            overlay="named-overlay.png" if r.get("named_overlay") else "sky-overlay.png" if r.get("sky_overlay") else "overlay.png"
+            with Image.open(target/overlay) as img:
                 img.thumbnail((700,360))
                 self.preview=ImageTk.PhotoImage(img)
             self.image_label.configure(image=self.preview)

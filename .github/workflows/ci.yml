@@ -255,3 +255,15 @@ jobs:
           name: pts-smoke-report
           path: pts-smoke-report.json
           if-no-files-found: error
+
+  named-sky-gui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-astro.txt -r requirements-photo.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth
+      - run: PYTHONPATH=. xvfb-run -a python tests/named_gui_smoke.py

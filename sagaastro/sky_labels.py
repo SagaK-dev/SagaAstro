@@ -70,7 +70,11 @@ def display_predictions(camera,orientation,report,stars,bodies,labels,width,heig
     predicted=[PredictedPoint(s["id"],*s["pixel_xy"],s["azimuth_deg"],s["altitude_deg"]) for s in visible]
     sources=[SimpleNamespace(**s) for s in report["point_sources"]]
     association=associate(sources,predicted,gate_px)
-    candidates={m["catalog_id"]:m for m in association["matches"]}
+    from math import hypot
+    solar_pixels=[b["pixel_xy"] for b in planets if b["pixel_xy"] is not None]
+    blocked={i for i,s in enumerate(sources) if any(hypot(s.x-p[0],s.y-p[1])<=gate_px for p in solar_pixels)}
+    candidates={m["catalog_id"]:m for m in association["matches"] if m["source_index"] not in blocked}
+    blocked_matches=len(association["matches"])-len(candidates)
     for s in stellar:
         m=candidates.get(s["id"])
         s["association_candidate"]=dict(source_index=m["source_index"],residual_px=m["residual_px"],status="ASSOCIATION_CANDIDATE") if m else None
@@ -85,7 +89,8 @@ def display_predictions(camera,orientation,report,stars,bodies,labels,width,heig
     return dict(model_basis="FITTED_MODEL_NOT_CALIBRATED" if fitted else "PRIOR_MODEL_NOT_CALIBRATED",
         stars=stellar,solar_system=planets,constellation_segments=segments,
         label_provenance=labels["provenance"] if labels else None,stellar_association_gate_px=gate_px,
-        ambiguous_sources=association["ambiguous_sources"],solar_system_association="NOT_ATTEMPTED",
+        ambiguous_sources=association["ambiguous_sources"],solar_system_conflicted_star_matches=blocked_matches,
+        detected_points=[dict(x=s.x,y=s.y,saturated=s.saturated) for s in sources],solar_system_association="NOT_ATTEMPTED",
         identification_status="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED")
 
 def render_named(image,display):
@@ -98,12 +103,18 @@ def render_named(image,display):
     for e in display["constellation_segments"]:
         if e["pixel_endpoints"] is not None:
             cv2.line(out,*map(xy,e["pixel_endpoints"]),(170,170,170),1)
+    for p in display["detected_points"]:
+        cv2.drawMarker(out,xy((p["x"],p["y"])),(0,255,255),cv2.MARKER_CROSS,7,1)
     occupied=[];drawn=0
     # Bound label drawing; all predictions remain in report.
     for s in display["solar_system"]+display["stars"]:
         if s["pixel_xy"] is None:continue
         x,y=xy(s["pixel_xy"]);color=(255,180,0) if s["kind"]=="STAR" else (255,120,255)
         cv2.circle(out,(x,y),7,color,1)
+        match=s.get("association_candidate")
+        if match is not None:
+            point=display["detected_points"][match["source_index"]]
+            cv2.line(out,(x,y),xy((point["x"],point["y"])),(0,180,0),1)
         name=s["name"] if s["name"].isascii() else s["id"] if s["id"].isascii() else "ID"
         text=("?" if s.get("association_candidate") else "P:")+name[:32]
         if drawn>=120:continue
@@ -112,6 +123,6 @@ def render_named(image,display):
         if top<32 or right>=w or bottom>=h or any(left<r and right>l and top<b and bottom>t for l,t,r,b in occupied):continue
         cv2.putText(out,text,(left,y-3),cv2.FONT_HERSHEY_SIMPLEX,.35,color,1,cv2.LINE_AA)
         occupied.append((left,top,right,bottom));drawn+=1
-    cv2.putText(out,"P: PREDICTED / ?: TENTATIVE STAR ASSOCIATION",(4,13),cv2.FONT_HERSHEY_SIMPLEX,.32,(255,255,255),1)
+    cv2.putText(out,"P: PREDICTED / CROSS: DETECTED / ?: CANDIDATE",(4,13),cv2.FONT_HERSHEY_SIMPLEX,.32,(255,255,255),1)
     cv2.putText(out,"NOT CALIBRATED",(4,27),cv2.FONT_HERSHEY_SIMPLEX,.4,(0,200,255),1)
     return out,dict(labels_drawn=drawn,label_limit=120,unicode_names="JSON_ONLY",collision_policy="OMIT_OVERLAPPING_LABELS")

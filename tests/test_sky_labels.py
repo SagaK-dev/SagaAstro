@@ -37,3 +37,14 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(r["solar_system_association"],"NOT_ATTEMPTED")
         self.assertEqual(r["constellation_segments"][0]["status"],"PREDICTED_RASTER_CHORD")
         self.assertEqual(r["identification_status"],"NOT_ESTABLISHED")
+
+    def test_planet_conflict_suppresses_star_candidate(self):
+        from sagaastro.distortion import DistortedCamera
+        from sagaastro.optics import Orientation
+        c=DistortedCamera(100,50,50);o=Orientation(120,40)
+        report=dict(point_sources=[dict(x=50.,y=50.,saturated=False)],solution=None)
+        stars=[dict(id="a",azimuth_deg=120.,altitude_deg=40.)]
+        r=display_predictions(c,o,report,stars,[dict(name="mars",azimuth_deg=120.,altitude_deg=40.)],None,100,100)
+        self.assertEqual(r["solar_system_conflicted_star_matches"],1)
+        self.assertIsNone(r["stars"][0]["association_candidate"])
+        self.assertEqual(r["solar_system_association"],"NOT_ATTEMPTED")
