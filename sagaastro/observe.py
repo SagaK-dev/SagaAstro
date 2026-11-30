@@ -92,7 +92,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
             reconnect_attempts=reconnect_attempts,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,png_compression=png_compression,
-            archive_policy=archive_policy,ring_bytes=ring_bytes,ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
+            archive_policy=archive_policy,ring_bytes=ring_bytes,archive_image_ownership='CAPTURE_OWNED_READONLY_V1',ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
     detector_seconds=tracking_seconds=log_seconds=0.
@@ -126,7 +126,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                     archive.submit(frame.index,frame.image,
                         dict(arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
                              timing_status=frame.timing_status,generation=frame.generation,time_quality=quality),
-                        bool(detection.blobs),discontinuity=gap)
+                        bool(detection.blobs),discontinuity=gap,_owned_readonly=True)
                     count+=1
                     components+=len(detection.blobs)
                     previous,previous_shape,previous_generation=frame.index,shape,frame.generation

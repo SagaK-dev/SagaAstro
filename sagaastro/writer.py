@@ -1,5 +1,5 @@
 """Bounded asynchronous PNG archive, with explicit backpressure and failure."""
-from queue import Full
+from queue import Full,Empty
 from .queue_metrics import MeasuredQueue
 from threading import Thread, Event
 from time import monotonic,perf_counter
@@ -20,14 +20,19 @@ class ArchiveWorker:
         self.encode_seconds=self.record_seconds=self.submit_wait_seconds=0.
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-archive")
         self.closed=False
+        self.copied_bytes=0
+        self.shared_bytes=0
+        self.max_inflight_batch=1
 
     def start(self):
         self.thread.start()
 
     def _run(self):
         try:
+            pending=None
             while True:
-                item=self.queue.get()
+                item=pending if pending is not None else self.queue.get()
+                pending=None
                 if item[0]=="finish":
                     self.recorder.finish(item[1])
                     break
@@ -35,7 +40,17 @@ class ArchiveWorker:
                 if hasattr(self.recorder,"accept_raw"):
                     start=perf_counter()
                     before=self.recorder.encode_seconds
-                    self.recorder.accept_raw(index,image,metadata,trigger,discontinuity=gap)
+                    batch=[item]
+                    workers=getattr(self.recorder,'encode_workers',1)
+                    if workers>1 and self.recorder.active is not None:
+                        for _ in range(workers-1):
+                            try:extra=self.queue.get_nowait()
+                            except Empty:break
+                            if extra[0]=='finish':pending=extra;break
+                            batch.append(extra)
+                    self.max_inflight_batch=max(self.max_inflight_batch,len(batch))
+                    if len(batch)>1:self.recorder.accept_batch(batch)
+                    else:self.recorder.accept_raw(index,image,metadata,trigger,discontinuity=gap)
                     elapsed=perf_counter()-start
                     encode_elapsed=self.recorder.encode_seconds-before
                     self.encode_seconds+=encode_elapsed
@@ -47,13 +62,18 @@ class ArchiveWorker:
                     start=perf_counter()
                     self.recorder.accept(EvidenceFrame(index,png,metadata),trigger,discontinuity=gap)
                     self.record_seconds+=perf_counter()-start
-                self.written+=1
+                self.written+=len(batch) if hasattr(self.recorder,'accept_raw') else 1
         except Exception as error:
             self.error=error
             try: self.recorder.finish("ARCHIVE_ERROR")
             except Exception: pass
         finally:
-            self.done.set()
+            try:
+                close=getattr(self.recorder,'close',None)
+                if close is not None:close()
+            except Exception as error:
+                if self.error is None:self.error=error
+            finally:self.done.set()
 
     def _put(self,item):
         deadline=monotonic()+self.timeout
@@ -67,12 +87,17 @@ class ArchiveWorker:
                 return
             except Full: pass
 
-    def submit(self,index,image,metadata,trigger,*,discontinuity=False):
+    def submit(self,index,image,metadata,trigger,*,discontinuity=False,_owned_readonly=False):
         if self.closed: raise RuntimeError("archive closed")
         if not 0<image.nbytes<=self.max_frame_bytes:
             raise ValueError("archive frame exceeds byte limit")
         # Ownership copy; producer and preview cannot mutate archived input.
-        item=("frame",index,image.copy(),dict(metadata),trigger,discontinuity)
+        if _owned_readonly:
+            if image.flags.writeable or not image.flags.owndata:raise ValueError('expected owned readonly image')
+            owned=image;self.shared_bytes+=image.nbytes
+        else:
+            owned=image.copy();self.copied_bytes+=owned.nbytes
+        item=("frame",index,owned,dict(metadata),trigger,discontinuity)
         start=perf_counter()
         self._put(item)
         self.submit_wait_seconds+=perf_counter()-start
@@ -96,4 +121,4 @@ class ArchiveWorker:
         return dict(base,submitted_frames=self.submitted,
                     written_frames=self.written,archive_queue_drops=0,
                     encode_seconds=self.encode_seconds,record_seconds=self.record_seconds,
-                    submit_queue_wait_seconds=self.submit_wait_seconds,queue_metrics=self.queue.metrics())
+                    submit_queue_wait_seconds=self.submit_wait_seconds,archive_copy_bytes=self.copied_bytes,shared_image_bytes=self.shared_bytes,max_inflight_batch=self.max_inflight_batch,queue_metrics=self.queue.metrics())

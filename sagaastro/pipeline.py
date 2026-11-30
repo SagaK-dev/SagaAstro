@@ -24,6 +24,7 @@ class CaptureWorker:
         self.error=None
         self.read_count=self.enqueued=self.dropped=self.stop_discards=0
         self.read_seconds=self.recorded_queue_wait_seconds=0.
+        self.copied_bytes=0
         self.reason="NOT_STARTED"
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-capture")
 
@@ -47,7 +48,10 @@ class CaptureWorker:
                                 break
                             if not 0<frame.image.nbytes<=self.max_frame_bytes:
                                 raise ValueError("frame exceeds byte limit")
-                            frame=replace(frame,index=index,image=frame.image.copy(),generation=self.generation)
+                            owned=frame.image.copy()
+                            owned.setflags(write=False)
+                            self.copied_bytes+=owned.nbytes
+                            frame=replace(frame,index=index,image=owned,generation=self.generation)
                             if self.live:
                                 try:
                                     self.queue.put_nowait(frame)
@@ -116,4 +120,4 @@ class CaptureWorker:
                     unconsumed=self.queue.qsize(),termination=self.reason,
                     reconnect_attempts_used=self.reconnects,read_seconds=self.read_seconds,
                     recorded_queue_wait_seconds=self.recorded_queue_wait_seconds,
-                    queue_metrics=self.queue.metrics(),device_dropped_frames=None,worker_stopped=not self.thread.is_alive())
+                    owned_copy_bytes=self.copied_bytes,queue_metrics=self.queue.metrics(),device_dropped_frames=None,worker_stopped=not self.thread.is_alive())

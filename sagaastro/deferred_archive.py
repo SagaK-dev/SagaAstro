@@ -22,6 +22,8 @@ class DeferredRecorder(EventRecorder):
         self.encode_workers=encode_workers
         self.parallel_batches=0
         self.max_batch_size=0
+        self._pool=None
+        self.post_parallel_batches=0
         super().__init__(directory,ring_bytes=ring_bytes,**kwargs)
         self.encoder=encoder
         self.encode_seconds=0.
@@ -38,6 +40,11 @@ class DeferredRecorder(EventRecorder):
         self.encoded_frames+=1
         return EvidenceFrame(frame.index,png,frame.metadata)
 
+    def close(self):
+        if self._pool is not None:
+            self._pool.shutdown(wait=True,cancel_futures=True)
+            self._pool=None
+
     def _encode_ordered(self,frames):
         if self.encode_workers==1:
             for frame in frames:yield self._encode(frame)
@@ -47,8 +54,9 @@ class DeferredRecorder(EventRecorder):
             if len(batch)==1:
                 yield self._encode(batch[0]);continue
             start=perf_counter()
-            with ThreadPoolExecutor(max_workers=len(batch),thread_name_prefix='sagaastro-png') as pool:
-                payloads=list(pool.map(self.encoder,(f.image for f in batch)))
+            if self._pool is None:
+                self._pool=ThreadPoolExecutor(max_workers=self.encode_workers,thread_name_prefix='sagaastro-png')
+            payloads=list(self._pool.map(self.encoder,(f.image for f in batch)))
             self.encode_seconds+=perf_counter()-start
             self.encoded_frames+=len(batch)
             self.parallel_batches+=1
@@ -56,7 +64,7 @@ class DeferredRecorder(EventRecorder):
             if any(not p for p in payloads):raise ValueError('empty encoded frame')
             for f,p in zip(batch,payloads):yield EvidenceFrame(f.index,p,f.metadata)
 
-    def accept_raw(self,index,image,metadata,trigger,*,discontinuity=False):
+    def accept_raw(self,index,image,metadata,trigger,*,discontinuity=False,_encoded=None):
         if type(index) is not int or index<0 or (self.last_index is not None and index<=self.last_index):
             raise ValueError("invalid evidence frame index")
         if not 0<image.nbytes:raise ValueError("empty decoded frame")
@@ -66,7 +74,7 @@ class DeferredRecorder(EventRecorder):
         if discontinuity:
             self.finish("FRAME_DISCONTINUITY")
             self.ring.clear();self.ring_size=0
-        encoded=None
+        encoded=_encoded
         if trigger and self.active is None:
             if self.event_count>=self.max_events or self.saved_bytes>=self.session_bytes:
                 self.suppressed+=1
@@ -101,6 +109,29 @@ class DeferredRecorder(EventRecorder):
         self.peak_ring_bytes=max(self.peak_ring_bytes,self.ring_size)
         self.accepted_frames+=1
 
+    def accept_batch(self,items):
+        # Only batch frames guaranteed to belong to the active post-window
+        # absent a disk limit. Preserve order, never cross a discontinuity.
+        if not items:return
+        n=0
+        if self.active is not None and self.encode_workers>1:
+            remaining=self.active['remaining']
+            slots=self.max_event_frames-len(self.active['rows'])
+            previous=self.last_index
+            for _,index,image,metadata,trigger,gap in items:
+                if gap or index!=previous+1 or slots<=0 or remaining<=0:break
+                n+=1;slots-=1;previous=index
+                remaining=self.post if trigger else remaining-1
+        if n>1:
+            self.post_parallel_batches+=1
+            frames=[RawFrame(i,im,meta) for _,i,im,meta,_,_ in items[:n]]
+            encoded=list(self._encode_ordered(frames))
+            for (_,i,im,meta,trigger,gap),payload in zip(items[:n],encoded):
+                self.accept_raw(i,im,meta,trigger,discontinuity=gap,_encoded=payload)
+        else:n=0
+        for _,i,im,meta,trigger,gap in items[n:]:
+            self.accept_raw(i,im,meta,trigger,discontinuity=gap)
+
     def stats(self):
         result=super().stats()
         result.update(ring_png_bytes=None,ring_decoded_bytes=self.ring_size,
@@ -109,5 +140,5 @@ class DeferredRecorder(EventRecorder):
                       encoded_frames=self.encoded_frames,accepted_frames=self.accepted_frames,
                       archive_policy="DEFERRED_PNG_V1",encode_seconds=self.encode_seconds,
                       encode_workers=self.encode_workers,parallel_batches=self.parallel_batches,
-                      max_parallel_batch_size=self.max_batch_size)
+                      max_parallel_batch_size=self.max_batch_size,post_parallel_batches=self.post_parallel_batches)
         return result

@@ -54,11 +54,13 @@ class TransientDetector:
                 now=perf_counter(); self.stage_seconds[name]=now-tick;tick=now
         if image.dtype != np.uint8:
             raise ValueError("experimental detector accepts 8-bit decoded frames only")
+        converted=False
         if image.ndim == 3 and image.shape[2] == 3:
             image = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
+            converted=True
         if image.ndim != 2 or not image.size:
             raise ValueError("expected nonempty grayscale or BGR image")
-        gray = image.astype(np.float32) if self.engine=='reference' else image.copy()
+        gray = image.astype(np.float32) if self.engine=='reference' else (image if converted else image.copy())
         stage('grayscale_copy')
         if self.history and self.history[0].shape != gray.shape:
             self.history.clear()
