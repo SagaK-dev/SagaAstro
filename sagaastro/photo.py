@@ -20,7 +20,9 @@ def render(image,points,streaks):
     cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
     return out
 
-def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None,tile_size=None,stitch=False):
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None,tile_size=None,stitch=False,labels_path=None,bodies=()):
+    if (labels_path is not None or bodies) and not all(p is not None for p in (catalog_path,manifest_path,model_path)):
+        raise ValueError('named predictions require catalog, manifest and model')
     if type(stitch) is not bool or (stitch and tile_size is None):raise ValueError('stitch requires tiled analysis')
     if tile_size is not None and (analysis_max_pixels is not None or any(p is not None for p in (catalog_path,manifest_path,model_path))):
         raise ValueError('tiled analysis is pixel-only and cannot be combined with resize or catalog fitting')
@@ -58,7 +60,7 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
             raise ValueError("catalog, manifest, model, profile and explicit UTC required together")
         if geometry["method"]!="IDENTITY":raise ValueError("catalog fitting requires native raster; resized analysis is pixel-only")
         from .photo_sky import identify
-        astronomy=identify(image,meta,snapshot,time,catalog_path,manifest_path,model_path,gaia=gaia,allow_prediction=allow_prediction)
+        astronomy=identify(image,meta,snapshot,time,catalog_path,manifest_path,model_path,gaia=gaia,allow_prediction=allow_prediction,labels_path=labels_path,bodies=bodies)
     elif gaia or allow_prediction:raise ValueError("astronomy options require catalog/model")
     overlay_geometry=geometry
     if tiled is not None:
@@ -87,13 +89,22 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
         payload=encoded.tobytes()
         with (root/"sky-overlay.png").open("xb") as f:f.write(payload)
         sky_overlay=dict(file="sky-overlay.png",sha256=sha256(payload).hexdigest(),bytes=len(payload))
+    named_overlay=None
+    if astronomy is not None and astronomy.get('named_predictions') is not None:
+        from .sky_labels import render_named
+        named,diagnostics=render_named(image,astronomy['named_predictions'])
+        ok,encoded=cv2.imencode('.png',named)
+        if not ok:raise OSError('named overlay encoding failed')
+        payload=encoded.tobytes()
+        with (root/'named-overlay.png').open('xb') as f:f.write(payload)
+        named_overlay=dict(file='named-overlay.png',bytes=len(payload),sha256=sha256(payload).hexdigest(),**diagnostics)
     report=dict(format_version=1,input_kind="STILL_PHOTO",source=meta,profile_context=context,
                 utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
                 point_sources=rows,point_extraction=points,linear_features=streaks,
                 analysis_geometry=geometry,tiled_analysis=tiled,overlay_geometry=overlay_geometry,
                 parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels,tile_size=tile_size,stitch=stitch),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
-                astronomy=astronomy,sky_overlay=sky_overlay,wcs_coordinates=wcs_coordinates,
+                astronomy=astronomy,sky_overlay=sky_overlay,named_overlay=named_overlay,wcs_coordinates=wcs_coordinates,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
                 shower_membership="NOT_ESTABLISHED",calibration_state="NOT_ESTABLISHED",
                 scientific_validity="NOT_ESTABLISHED")
@@ -118,6 +129,12 @@ def verify_photo(directory,source=None):
             p=_regular(root/"sky-overlay.png")
             with p.open("rb") as f:digest=file_digest(f,"sha256").hexdigest()
             if p.stat().st_size!=sky["bytes"] or digest!=sky["sha256"]:raise ValueError("sky overlay mismatch")
+        named=r.get('named_overlay')
+        if named is not None:
+            if named['file']!='named-overlay.png':raise ValueError('invalid named overlay path')
+            p=_regular(root/'named-overlay.png')
+            with p.open('rb') as f:digest=file_digest(f,'sha256').hexdigest()
+            if p.stat().st_size!=named['bytes'] or digest!=named['sha256']:raise ValueError('named overlay mismatch')
         if source is not None:
             p=Path(source)
             if p.stat().st_size!=r["source"]["encoded_bytes"]:raise ValueError("source size mismatch")
@@ -138,6 +155,8 @@ def main():
     p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
     for name in ("catalog","manifest","model"):p.add_argument("--"+name,type=Path)
+    p.add_argument("--labels",type=Path,help="local catalog-bound names and constellation segments")
+    p.add_argument("--bodies",nargs="+",choices=("sun","moon","mercury","venus","mars","jupiter","saturn","uranus","neptune"),default=[])
     p.add_argument("--gaia-dr3",action="store_true");p.add_argument("--allow-iers-prediction",action="store_true")
     p.add_argument("--verify",action="store_true")
     a=p.parse_args()
@@ -148,7 +167,7 @@ def main():
         from .observe import profile_snapshot
         r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
                         snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None,
-                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels,tile_size=a.tile_size,stitch=a.stitch_lines)
+                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels,tile_size=a.tile_size,stitch=a.stitch_lines,labels_path=a.labels,bodies=a.bodies)
         print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
         return 0
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")

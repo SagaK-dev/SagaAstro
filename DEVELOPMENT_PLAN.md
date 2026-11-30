@@ -94,3 +94,5 @@ Opt-in PyAV single-stream PTS capture, exact timestamps and interval diagnostics
 Restricted exact millisecond grid VFR export, re-decode timestamps and mapping verification; next arbitrary rational grids, GUI, real inputs and timing/geometry acceptance.
 
 Desktop decoder selection and annotated export window, PTS evidence cross-binding, legacy CFR verification compatibility. Next named celestial object overlays, real-sky validation, HDR/rotation and physical timing, wider VFR grids and installers.
+
+Optional named sky overlay from hash-bound local catalog labels and offline solar-system predictions; no official constellation data bundled. Next desktop controls, actual synthetic raster integration, real-sky acceptance.

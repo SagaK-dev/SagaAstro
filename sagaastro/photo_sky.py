@@ -9,7 +9,7 @@ from .optics import Orientation,enu_to_horizontal
 from .catalog import load_catalog,predict
 from .config import validate
 
-def identify(image,meta,snapshot,utc,catalog_path,manifest_path,model_path,*,gaia=False,allow_prediction=False):
+def identify(image,meta,snapshot,utc,catalog_path,manifest_path,model_path,*,gaia=False,allow_prediction=False,labels_path=None,bodies=()):
     if meta["pixel_frame"] in ("HEIF_DECODER_RASTER_ORIENTATION_UNVERIFIED","RAW_BINNED_DECODER_RASTER_UNVERIFIED"):
         raise ValueError("decoder raster astrometry disabled until geometry verified")
     cfg=validate(snapshot["config"])
@@ -37,4 +37,14 @@ def identify(image,meta,snapshot,utc,catalog_path,manifest_path,model_path,*,gai
                           model_sha256=sha256(raw).hexdigest(),utc=utc,time_status="CALLER_SUPPLIED_UNVERIFIED",
                           image_shape=list(image.shape),pixel_frame=meta["pixel_frame"]),
              identification_status="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED")
+    if labels_path is not None or bodies:
+        from .sky_labels import load_labels,display_predictions
+        labels=load_labels(labels_path,catalog) if labels_path is not None else None
+        solar=None
+        if bodies:
+            from .ephemeris import solar_system
+            solar=solar_system(utc,site['latitude_deg'],site['longitude_deg'],site['elevation_m'],bodies=bodies,allow_prediction=allow_prediction)
+        r['named_predictions']=display_predictions(camera,orientation,r,predictions['stars'],solar['bodies'] if solar else [],labels,image.shape[1],image.shape[0])
+        r['named_predictions']['solar_system_provenance']={k:v for k,v in solar.items() if k!='bodies'} if solar else None
+        r['named_predictions']['catalog_truncated']=predictions['truncated']
     return r
