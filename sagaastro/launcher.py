@@ -4,11 +4,12 @@ from uuid import UUID
 import sys
 
 def observation_command(source,session,db,profile,revision,*,archive_policy="eager",ring_mb=32,resource_monitor=False,
-                        capture_queue=4,archive_queue=2,encode_workers=1,start_frame=0,end_frame=None,preview=True,progress=False,decoder='opencv'):
+                        capture_queue=4,archive_queue=2,encode_workers=1,start_frame=0,end_frame=None,preview=True,progress=False,decoder='opencv',dashboard=False,night_preview=False):
+    if type(dashboard) is not bool or type(night_preview) is not bool or (dashboard and not progress) or (night_preview and not dashboard):raise ValueError('invalid dashboard policy')
     if decoder not in ('opencv','pyav') or (type(source) is int and decoder!='opencv'):raise ValueError('invalid decoder for source')
     from .video_input import frame_range,video_path
     frame_range(start_frame,end_frame)
-    if type(preview) is not bool or type(progress) is not bool or (type(source) is int and (start_frame or end_frame is not None or not preview)):
+    if type(preview) is not bool or type(progress) is not bool or (type(source) is int and (start_frame or end_frame is not None or (not preview and not dashboard))):
         raise ValueError('invalid source range or preview policy')
     if type(capture_queue) is not int or not 1<=capture_queue<=32 or type(archive_queue) is not int or not 1<=archive_queue<=16 or type(encode_workers) is not int or not 1<=encode_workers<=4 or (archive_policy=="eager" and encode_workers!=1):
         raise ValueError("invalid queue or parallel encoding settings")
@@ -31,6 +32,8 @@ def observation_command(source,session,db,profile,revision,*,archive_policy="eag
             "--capture-queue",str(capture_queue),"--archive-queue",str(archive_queue),"--encode-workers",str(encode_workers)]
     if preview:args.append("--preview")
     if progress:args.append("--progress")
+    if dashboard:args.append("--dashboard")
+    if night_preview:args.append("--night-preview")
     if type(source) is not int:
         args.extend(["--start-frame",str(start_frame),"--decoder",decoder])
         if end_frame is not None:args.extend(["--end-frame",str(end_frame)])

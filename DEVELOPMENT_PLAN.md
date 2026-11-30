@@ -100,3 +100,5 @@ Optional named sky overlay from hash-bound local catalog labels and offline sola
 Named sky desktop integration, tentative star/planet conflict rejection and synthetic integration. Next local catalog management, real labeled imagery, actual capture sky overlay, and explicit exposure timing. No official constellation dataset bundled.
 
 Local catalog browser and bounded structural search added. Actual catalog data import, rights review and real-sky evaluation remain operator tasks; no auto-download.
+
+Optional asynchronous latest-only diagnostic preview transport and host counters added; next desktop integration and measured display overhead, real hardware validation.

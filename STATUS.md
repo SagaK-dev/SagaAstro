@@ -83,3 +83,5 @@ Added named photo GUI controls, separate detected crosses and conservative star/
 Named overlay b0206d5 run 46424661165 Ubuntu astronomy 249 discovered/247 passed/2 optional skips. Added read-only local catalog browser and CLI search; latest CI pending.
 
 Named GUI b47b433 run 46424948420 Ubuntu astronomy 250 discovered/248 passed/2 optional skips, named-sky-gui-smoke success. Added visible constellation group labels and catalog GUI smoke; latest CI pending.
+
+08c0758 run 46425369899 last checked 23 success, 6 macOS queued. Optional latest-only dashboard transport with host telemetry and night preview added; CI pending.

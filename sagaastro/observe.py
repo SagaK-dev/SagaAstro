@@ -34,7 +34,9 @@ def profile_snapshot(db_path,profile_id,revision=None):
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
             queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
             reconnect_attempts=0,png_compression=None,archive_policy="eager",ring_bytes=32*1024*1024,
-            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None,progress=False,decoder='opencv'):
+            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None,progress=False,decoder='opencv',dashboard=False,night_preview=False):
+    if type(dashboard) is not bool or type(night_preview) is not bool or (night_preview and not dashboard):raise ValueError('invalid dashboard settings')
+    if dashboard and not progress:raise ValueError('dashboard requires cooperative progress')
     if decoder not in ('opencv','pyav') or (decoder=='pyav' and (type(source) is int or capture_factory is not None)):
         raise ValueError('PyAV decoder requires a real recorded video')
     from .video_pts import capture_for,PresentationMonitor
@@ -55,7 +57,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         raise ValueError("invalid archive policy or ring byte limit")
     if limit is not None and (type(limit) is not int or limit<1):
         raise ValueError("frame limit must be positive")
-    if type(source) is int and not preview and limit is None:
+    if type(source) is int and not preview and not dashboard and limit is None:
         raise ValueError("headless camera requires frame limit")
     cv=_cv2()
     import numpy as np
@@ -109,6 +111,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
             reconnect_attempts=reconnect_attempts,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,png_compression=png_compression,
             archive_policy=archive_policy,ring_bytes=ring_bytes,archive_image_ownership='CAPTURE_OWNED_READONLY_V1',ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
+        dashboard_preview=dict(enabled=dashboard,night=night_preview,diagnostic_only=True),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
     def publish(state='RUNNING',force=False):
@@ -127,6 +130,9 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     previous=previous_shape=previous_generation=None
     reason="ERROR_OR_INTERRUPTED"
     start=monotonic()
+    from .live_preview import PreviewPublisher
+    publisher=PreviewPublisher(root,night=night_preview) if dashboard else None
+    preview_stats=None
     archive.start()
     try:
         with (root/"analysis.jsonl").open("x",encoding="utf-8") as log:
@@ -158,6 +164,14 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                         bool(detection.blobs),discontinuity=gap,_owned_readonly=True)
                     count+=1
                     components+=len(detection.blobs)
+                    if publisher is not None:
+                        elapsed_now=monotonic()-start
+                        publisher.offer(frame.image,row,dict(processed_frames=count,pixel_components=components,
+                            host_average_processing_fps=count/elapsed_now if elapsed_now>0 else None,
+                            capture_read=worker.read_count,capture_queue_drops=worker.dropped,capture_queue_depth=worker.queue.qsize(),capture_queue_capacity=worker.queue.maxsize,
+                            archive_submitted=archive.submitted,archive_processed=archive.written,archive_queue_depth=archive.queue.qsize(),archive_queue_capacity=archive.queue.maxsize,
+                            events_started=recorder.event_count,evidence_png_bytes=recorder.saved_bytes,session_png_bytes_limit=session_bytes,
+                            counter_scope='ASYNCHRONOUS_HOST_SNAPSHOT_NOT_SENSOR_LOSS'))
                     previous,previous_shape,previous_generation=frame.index,shape,frame.generation
                     publish()
                     if control.stop_requested():
@@ -191,6 +205,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         except Exception: pass
         raise
     finally:
+        if publisher is not None:preview_stats=publisher.finish()
         if preview: cv.destroyAllWindows()
     elapsed=monotonic()-start
     final_hash=None
@@ -216,6 +231,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         capture=worker.stats(),archive=archive.stats(),device_losses="NOT_ESTABLISHED",
         scientific_status="NOT_ESTABLISHED")
     summary['progress_publication_errors']=control.errors if progress else None
+    summary['dashboard_preview']=preview_stats
     write_json(root/"summary.json",summary)
     publish('FINISHED',True)
     return summary
@@ -230,6 +246,8 @@ def main():
     parser.add_argument("--profile",help="profile UUID")
     parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
+    parser.add_argument("--dashboard",action="store_true",help="local bounded latest-only preview packet; requires progress")
+    parser.add_argument("--night-preview",action="store_true",help="red diagnostic preview only")
     parser.add_argument("--progress",action="store_true",help="local progress.json and cooperative stop.request")
     parser.add_argument("--max-frames",type=int)
     parser.add_argument("--decoder",choices=("opencv","pyav"),default="opencv")
@@ -254,7 +272,7 @@ def main():
             result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024,queue_capacity=args.capture_queue,
-            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame,progress=args.progress,decoder=args.decoder)
+            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame,progress=args.progress,decoder=args.decoder,dashboard=args.dashboard,night_preview=args.night_preview)
         if monitor is not None:
             write_json(args.session/"resources.json",monitor.report())
     except (OSError,ValueError,RuntimeError,KeyError) as error:
