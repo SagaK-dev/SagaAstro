@@ -86,3 +86,5 @@ Optional RAW Bayer binning with explicit decoder raster provenance, no astrometr
 Same-photo unordered endpoint apparent radiant diagnostic added. Next real images, physical apparent radiant corrections with independently sourced validation, named objects, video output/PTS, packaging. No classification promotion.
 
 Recorded annotated CFR video export added; next event clip batch, VFR PTS preservation, physical radiant corrections, real-camera/photo acceptance and named object overlays.
+
+Event-specific annotated export and source/log/output mapping verifier implemented. Next VFR PTS diagnostics, named solar-system overlays, actual sky and camera files, and installer readiness.

@@ -67,3 +67,5 @@ Seam run 46413116871 completed 26/26. Robust stack run 46413318390 23/26 (three 
 RAW e95169f run 46415099367 dedicated raw-smoke job 141835666091 success, Ubuntu astronomy success. Added same-photo apparent radiant geometry with strict source/report/time/frame binding; latest CI pending. No geocentric-to-apparent conversion or membership.
 
 Added recorded diagnostic annotated CFR MJPEG export with exact source/log hash checks and source frame mapping; new CI pending. No VFR or audio preservation.
+
+RAW e95169f 46415099367 and radiant 1c75198 46415486079 completed 27/27 each. Video overlay 2e3e377 run 46415826083 Ubuntu 244 discovered, 242 passed, 2 optional skips. Event-select export and verification added, latest CI pending.
