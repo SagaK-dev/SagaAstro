@@ -14,6 +14,11 @@ def load_photo(path,*,black=None,white=None,analysis_max_pixels=None,native_larg
     from .photo_scale import validate_limit,resize_analysis,MAX_SOURCE_PIXELS
     validate_limit(analysis_max_pixels)
     p=Path(path)
+    from .raw_photo import SUFFIXES as raw_suffixes
+    if p.suffix.lower() in raw_suffixes:
+        from .raw_photo import load_raw
+        if native_large or analysis_max_pixels is not None:raise ValueError("RAW uses its own binned raster; tile/resize unsupported")
+        return load_raw(p,black=black,white=white)
     if p.suffix.lower() in (".heic",".heif"):
         from .heif_photo import load_heif
         if native_large or analysis_max_pixels is not None:raise ValueError('explicit resize/tile not supported for HEIF yet')

@@ -10,8 +10,8 @@ from .catalog import load_catalog,predict
 from .config import validate
 
 def identify(image,meta,snapshot,utc,catalog_path,manifest_path,model_path,*,gaia=False,allow_prediction=False):
-    if meta["pixel_frame"]=="HEIF_DECODER_RASTER_ORIENTATION_UNVERIFIED":
-        raise ValueError("HEIF astrometry disabled until decoder geometry verified")
+    if meta["pixel_frame"] in ("HEIF_DECODER_RASTER_ORIENTATION_UNVERIFIED","RAW_BINNED_DECODER_RASTER_UNVERIFIED"):
+        raise ValueError("decoder raster astrometry disabled until geometry verified")
     cfg=validate(snapshot["config"])
     for key,actual in (("width_px",image.shape[1]),("height_px",image.shape[0])):
         if cfg["camera"][key] is not None and cfg["camera"][key]!=actual:

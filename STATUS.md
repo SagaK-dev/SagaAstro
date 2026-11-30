@@ -61,3 +61,5 @@ Added opt-in relative aperture normalization and bounded median/MAD stack reject
 Run 46413318390 Ubuntu astronomy 236 discovered, 235 passed, HEIF skipped; three video jobs failed missing PIL in new stack integration test. Added dependency-aware test guard (photo/astronomy jobs still execute integration). Dataset micro evaluation added, new CI pending.
 
 Seam run 46413116871 completed 26/26. Robust stack run 46413318390 23/26 (three missing PIL test errors). Fix/dataset run 46413594834 Ubuntu 237 discovered, 236 passed, one optional HEIF skip; new 48 MP file and batch stitch tests pending.
+
+8a6ae06 run 46413838823 completed 26/26. Optional Bayer RAW decoder and synthetic DNG smoke added; CI pending. Actual camera formats and scientific calibration not established.

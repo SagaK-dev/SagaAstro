@@ -60,6 +60,8 @@ def evaluate(source,report_dir,labels,*,point_gate=3.,line_gate=5.):
         raise ValueError("dataset and label source required")
     report_raw=read_bounded(root/"photo-report.json",32*1024*1024);r=strict_json(report_raw)
     if obj["source_sha256"]!=r["source"]["sha256"]:raise ValueError("labels source hash mismatch")
+    if r["source"].get("pixel_frame") in ("RAW_BINNED_DECODER_RASTER_UNVERIFIED","HEIF_DECODER_RASTER_ORIENTATION_UNVERIFIED"):
+        raise ValueError("decoder-derived raster label coordinates not supported")
     w,h=r["source"]["width"],r["source"]["height"]
     def point(p):
         if not isinstance(p,(tuple,list)) or len(p)!=2 or any(type(v) not in (int,float) or not isfinite(v) for v in p) or not 0<=p[0]<w or not 0<=p[1]<h:

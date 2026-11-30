@@ -22,7 +22,7 @@ class PhotoWindow(tk.Toplevel):
         ttk.Label(frame,text="UTC / offset (optional)").pack(side="left")
         ttk.Entry(frame,textvariable=self.utc,width=32).pack(side="left",padx=4)
         frame=ttk.Frame(self);frame.pack(fill="x",padx=12,pady=5)
-        for label,value in (("16-bit/FITS black",self.black),("white",self.white)):
+        for label,value in (("16-bit/FITS/RAW black",self.black),("white",self.white)):
             ttk.Label(frame,text=label).pack(side="left")
             ttk.Entry(frame,textvariable=value,width=10).pack(side="left",padx=4)
         self.tiles=tk.BooleanVar(value=False)
@@ -38,7 +38,7 @@ class PhotoWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW",self.close)
         self.transient(parent)
     def choose_photo(self):
-        p=filedialog.askopenfilename(parent=self,filetypes=[("Photo","*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp *.fit *.fits *.fts *.heic *.heif"),("All files","*")])
+        p=filedialog.askopenfilename(parent=self,filetypes=[("Photo","*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp *.fit *.fits *.fts *.heic *.heif *.dng *.cr2 *.cr3 *.nef *.arw *.raf *.orf *.rw2"),("All files","*")])
         if p:self.source.set(p)
     def choose_parent(self):
         p=filedialog.askdirectory(parent=self)
