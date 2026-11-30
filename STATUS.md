@@ -12,7 +12,8 @@
 | M5 great-circle geometry, shower activity, track diagnostic and evaluation | Prototype; integration run 46371521496 12/12 |
 | Automatic physical classification, apparent-radiant correction and confirmed shower membership | NOT_IMPLEMENTED / NOT_ESTABLISHED |
 | M3/M5 spherical neighbor triangle index and pixel endpoints | Prototype; run 46371997869 12/12 |
-| M6 history, exact-source replay, GUI history and synthetic benchmark | Implemented; latest CI pending |
+| M6 history, exact-source replay, GUI history and synthetic benchmark | Implemented; run 46372400031 14/14; 143 tests in combined jobs |
+| P0 exact uint8 median/MAD and paired benchmark | Implemented; CI pending |
 | Real hardware, native GUI operation, long duration, full pipeline performance, independent scientific validation | NOT_RUN / NOT_ESTABLISHED |
 
 CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job); c8f4d80 run 46368670185 12/12; 7d197cb run 46368876874 12/12. Subsequent changes require their own CI. Latest PR description records checked run IDs.

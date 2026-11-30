@@ -13,3 +13,6 @@ JSON artifact; no speed threshold is asserted. A successful benchmark job
 means the measurement ran, not that 30 FPS was attained. Real 1080p30
 capture, latency <1 s, loss, memory, disk and thermal/soak targets remain
 NOT_RUN. Reported synthetic results must not be generalized.
+
+## P0 comparison
+Baseline b1da211, run 46372400031, artifact 15355455573: detector-only 9.954 FPS, median 97.849 ms, p95 137.249 ms. Historical runner not a paired comparison. New perf_compare uses the same runner, separate processes, three alternating-order repeats, exact detection-record equality before timing, per-stage median, history payload bytes and supported OS process peak RSS. RSS includes interpreter/dependencies, not device memory. Stage medians have distinct sample counts; do not sum as exact whole-frame latency. Report detector-only 30 FPS separately from full pipeline, which is NOT_RUN. No downsampling or sampled quantiles.

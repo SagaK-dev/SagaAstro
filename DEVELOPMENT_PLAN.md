@@ -38,3 +38,6 @@ Restricted distortion, known-attitude intrinsic fitting, source extraction, loca
 
 ## M3/M5/M6 follow-up
 Bounded KD-tree neighbor triangle index, unordered PCA endpoints and descriptive track features implemented. Index is limited and not a complete blind all-sky solve. M6 history scan/inspection, exact-source replay, virtual-display GUI smoke and synthetic detector benchmark added. Next: joint fit, real catalog/replay fixtures and independent comparison, integrated live UI, robust physical classification, actual resource monitoring and long-duration hardware performance, packaging and dependency/license audit. Keep scientific gates explicit.
+
+## P0 performance gate
+Prioritize exact detector speedup after baseline 9.954 FPS. Preserve original reference engine for regressions; compare all history lengths and exact full detection records, report stage timings and memory. Do not infer full camera performance from detector benchmark. Next full-pipeline replay/soak and package smoke, then remaining calibration and data gates.
