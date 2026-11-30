@@ -71,3 +71,5 @@ Added recorded diagnostic annotated CFR MJPEG export with exact source/log hash 
 RAW e95169f 46415099367 and radiant 1c75198 46415486079 completed 27/27 each. Video overlay 2e3e377 run 46415826083 Ubuntu 244 discovered, 242 passed, 2 optional skips. Event-select export and verification added, latest CI pending.
 
 2b8e6c3 run 46416140156 completed 27/27. Optional PyAV PTS decoder and rational interval verification implemented, dedicated VFR CI pending.
+
+Added same-decoder CFR output, event trigger rational PTS and restricted exact 1 ms grid VFR FFV1 Matroska export/verification; new CI pending. No arbitrary time base or final duration preservation.

@@ -41,7 +41,8 @@ def event_index(directory):
             rows.append(dict(event_id=m["event_id"],trigger_analysis_frame=row["index"],
                 trigger_source_frame=row.get("source_frame_index"),
                 trigger_media_position_ms=media_ms(row.get("media_position_ms")),
-                media_time_status="BACKEND_REPORTED_UNVERIFIED" if media_ms(row.get("media_position_ms")) is not None else "UNKNOWN",
+                media_time_status="DECODED_PTS_NOT_EXPOSURE" if row.get("presentation_timestamp") is not None else "BACKEND_REPORTED_UNVERIFIED" if media_ms(row.get("media_position_ms")) is not None else "UNKNOWN",
+                trigger_presentation_timestamp=row.get("presentation_timestamp"),
                 first_saved_source_frame=saved[0]["metadata"].get("source_frame_index") if saved else None,
                 last_saved_source_frame=saved[-1]["metadata"].get("source_frame_index") if saved else None,
                 saved_frames=len(saved),trigger_saved=m["trigger_saved"],
@@ -59,7 +60,7 @@ def event_index(directory):
                 events=rows,capture_utc=None,scientific_validity="NOT_ESTABLISHED")
 
 FIELDS=("event_id","trigger_analysis_frame","trigger_source_frame","trigger_media_position_ms",
-        "media_time_status","first_saved_source_frame","last_saved_source_frame","saved_frames",
+        "media_time_status","trigger_presentation_timestamp","first_saved_source_frame","last_saved_source_frame","saved_frames",
         "trigger_saved","pre_frames_saved","track_ids_at_trigger","component_count_at_trigger",
         "archive_termination","classification")
 
@@ -72,6 +73,9 @@ def export_index(directory,output,*,format="csv"):
     if format=="json":write_json(target,r)
     else:
         def safe(v):
+            if isinstance(v,dict):
+                import json
+                return json.dumps(v,sort_keys=True,separators=(",",":"))
             if isinstance(v,list):return ";".join(map(str,v))
             # Manifest text is untrusted even after a consistency check.
             if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@","\t","\r")):return "'"+v

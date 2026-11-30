@@ -57,6 +57,8 @@ def export_overlay(source,session,destination,*,start=None,end=None,fps=None,eve
         raise ValueError("recorded session with matching source endpoints required")
     expected=config["source_sha256_at_start"]
     if digest(source)!=expected or summary["source_sha256_at_end"]!=expected:raise ValueError("source hash mismatch")
+    from .video_pts import capture_for
+    decoder=(config.get("recorded_input") or {}).get("decoder","opencv")
     log=root/"analysis.jsonl";log_hash=digest(log)
     rr=summary["recorded_range"]
     first,last=rr["first_source_frame"],rr["last_source_frame"]
@@ -78,7 +80,7 @@ def export_overlay(source,session,destination,*,start=None,end=None,fps=None,eve
     target.mkdir(parents=True,exist_ok=False)
     video=target/"annotated.avi";mapping=target/"frames.jsonl";writer=None;count=0
     try:
-        with LocalCapture(source) as capture,mapping.open("x",encoding="utf-8") as out:
+        with capture_for(source,decoder) as capture,mapping.open("x",encoding="utf-8") as out:
             nominal=capture.reported_properties()["fps"]
             rate=fps if fps is not None else nominal
             if rate is None or not 1<=rate<=120:raise ValueError("explicit output FPS required")
@@ -92,6 +94,7 @@ def export_overlay(source,session,destination,*,start=None,end=None,fps=None,eve
                     current=capture.read()
                     if current is None:raise ValueError("source decode ended before analyzed range")
                 if current.source_frame_index!=idx:raise ValueError("source index mismatch")
+                if decoder=="pyav" and current.presentation_timestamp!=row["presentation_timestamp"]:raise ValueError("redecoded source PTS mismatch")
                 image=current.image
                 if image.dtype!=np.uint8 or image.ndim!=3 or image.shape[2]!=3 or not 1<=image.shape[0]*image.shape[1]<=8_294_400:
                     raise ValueError("expected bounded decoded BGR")
@@ -121,7 +124,7 @@ def export_overlay(source,session,destination,*,start=None,end=None,fps=None,eve
     if decoded!=count:raise ValueError("export decode count mismatch")
     report=dict(format_version=1,source_sha256=expected,analysis_sha256=log_hash,
         start_frame=start,end_frame_exclusive=end,output_frames=count,decoded_output_frames=decoded,
-        event=event,
+        event=event,source_decoder=decoder,
         width=geometry[0],height=geometry[1],output_fps=rate,fps_source="CALLER_SUPPLIED" if fps is not None else "BACKEND_NOMINAL_UNVERIFIED",
         codec="MJPEG",container="AVI",timing="CONSTANT_RATE_DIAGNOSTIC_NOT_SOURCE_PTS",
         audio="NOT_INCLUDED",redecoded_pixel_identity="NOT_ESTABLISHED",

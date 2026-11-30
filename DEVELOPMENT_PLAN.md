@@ -90,3 +90,5 @@ Recorded annotated CFR video export added; next event clip batch, VFR PTS preser
 Event-specific annotated export and source/log/output mapping verifier implemented. Next VFR PTS diagnostics, named solar-system overlays, actual sky and camera files, and installer readiness.
 
 Opt-in PyAV single-stream PTS capture, exact timestamps and interval diagnostics, reanalysis/batch propagation. Next same-decoder export and verified variable-timing output; real hardware/exposure time remains unverified.
+
+Restricted exact millisecond grid VFR export, re-decode timestamps and mapping verification; next arbitrary rational grids, GUI, real inputs and timing/geometry acceptance.

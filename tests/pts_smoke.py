@@ -25,9 +25,19 @@ def main():
         replay=root/"replay";reanalyze(s,video,replay)
         assert json.loads((replay/"session.json").read_text())["recorded_input"]["decoder"]=="pyav"
         assert verify_session(replay)["status"]=="CONSISTENT"
+        from sagaastro.video_vfr import export_vfr,verify_vfr
+        vfr=root/"vfr-out";export=export_vfr(video,s,vfr,start=3,end=10)
+        assert export["output_frames"]==7
+        assert verify_vfr(vfr,video,s)["status"]=="CONSISTENT"
+        op=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_frames","-show_streams","-show_entries","frame=pts:stream=time_base","-of","json",str(vfr/"annotated.mkv")],timeout=30))
+        ob=Fraction(op["streams"][0]["time_base"]);outpts=[int(f["pts"])*ob for f in op["frames"]]
+        assert outpts==[t-expected[3] for t in expected[3:10]],outpts
+        from sagaastro.video_overlay import export_overlay,verify_export
+        cfr=root/"cfr";export_overlay(video,s,cfr,start=3,end=10,fps=25)
+        assert verify_export(cfr,video,s)["status"]=="CONSISTENT"
         write_json(Path("pts-smoke-report.json"),dict(frame_count=len(expected),selected_count=len(actual),
             expected_seconds=[str(t) for t in expected[2:11]],actual_seconds=[str(t) for t in actual],
-            status="PASS",presentation_timing=result["recorded_range"]["presentation_timing"],
+            status="PASS",vfr_output_seconds=[str(t) for t in outpts],vfr_output_count=len(outpts),presentation_timing=result["recorded_range"]["presentation_timing"],
             exposure_time="NOT_ESTABLISHED"))
         rows[0]["presentation_timestamp"]["pts"]+=1
         (s/"analysis.jsonl").write_text("\n".join(json.dumps(r) for r in rows)+"\n")
