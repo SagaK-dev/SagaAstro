@@ -328,6 +328,8 @@ def run(db_path):
     obs.pack(pady=(0,8))
     ttk.Button(obs,text="Observe camera",command=lambda:launch(True)).pack(side="left",padx=3)
     ttk.Button(obs,text="Analyze video",command=lambda:launch(False)).pack(side="left",padx=3)
+    from .history_gui import open_history
+    ttk.Button(obs,text="Observation history",command=lambda:open_history(root)).pack(side="left",padx=3)
     ttk.Label(root,textvariable=state).pack(pady=4)
     refresh()
     if not profiles:

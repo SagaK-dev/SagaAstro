@@ -77,3 +77,16 @@ Create a manifest with the actual export query; use `sagaastro.plate --gaia-dr3`
 No actual Gaia data is bundled. `--allow-iers-prediction` is opt-in, not
 proof of synchronized acquisition. See METEOR_DIAGNOSTIC.md for track
 diagnostics, local shower activity, manual review and evaluation.
+
+## Observation history and replay
+
+Select Observation history in the desktop window, or use the CLI:
+`python -m sagaastro.history scan OBSERVATION_PARENT`
+`python -m sagaastro.history inspect SESSION`
+`python -m sagaastro.history reanalyze SESSION ORIGINAL_VIDEO NEW_SESSION --min-delta 25`
+
+Replay requires a matching original recorded video and a consistent completed
+session. It never substitutes incomplete archived clips for the original video.
+The derived session has separate analysis overrides and provenance.
+`python -m sagaastro.benchmark --width 1920 --height 1080 --frames 12 --output benchmark.json`
+measures synthetic detector processing only. See USER_MANUAL.md and BENCHMARK.md.

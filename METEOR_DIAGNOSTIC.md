@@ -57,3 +57,5 @@ are not a real performance estimate.
 
 All outputs must be new files. No automatic classification model, real
 meteor data, independent scientific validation or confirmed shower membership.
+
+Additional diagnostic features: unordered PCA-axis endpoints (when linearity >=0.8), centroid path straightness, median pixel step/length/linearity, brightness-difference range and missing indices. No temporal order of individual streak endpoints, calibrated photometry, probabilities or automatic physical classification inferred.

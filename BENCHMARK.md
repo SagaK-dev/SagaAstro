@@ -1,0 +1,15 @@
+# Performance measurement scope
+
+The synthetic benchmark generates deterministic grayscale uint8 frames with
+a moving bright line, warms the background for five frames, and times
+TransientDetector.process only. It reports median and nearest-rank p95
+processing time and throughput. Source generation, capture, preview, writer,
+queue drops, sensor timing, camera latency, GPU, RSS and long-duration
+behavior are excluded. CI hosted runners are not representative of the
+user's hardware.
+
+CI synthetic-benchmark runs 1920x1080, 12 measured frames and uploads the
+JSON artifact; no speed threshold is asserted. A successful benchmark job
+means the measurement ran, not that 30 FPS was attained. Real 1080p30
+capture, latency <1 s, loss, memory, disk and thermal/soak targets remain
+NOT_RUN. Reported synthetic results must not be generalized.
