@@ -51,3 +51,5 @@ P0 acceptance: paired same-source archive equivalence and short repeated stress 
 Paced synthetic 10-second CI and optional bounded process telemetry added. No real-time camera, actual sensor latency or leak proof. Next: longer hardware soak, native integrated UI, calibration and classification gates, dependency and release audit.
 
 P0: measure FIFO residence, bounded parallel trigger/pre-roll batches, compare explicit queue/encoder policies against serial. No automatic defaults change. Manual 10-minute synthetic soak definition added; do not claim execution before evidence. Next: improve sustained load if needed, independent optics and integrated GUI.
+
+Added capture-owned read-only sharing, persistent bounded encoder pool, opportunistic post-roll batches, OpenCV thread-limit experiment, branch-path-triggered 600-second synthetic soak and local joint rotation/focal/center prototype with fixed distortion. No automatic promotion. Next: validate CI and soak, actual hardware, calibrated live overlay, distortion-inclusive joint fitting and independent real catalogs/images.

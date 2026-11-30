@@ -166,8 +166,11 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements-video.txt "psutil>=6,<9"
       - run: python -m sagaastro.pace_compare --seconds 5 --repeats 2 --output paced-policy-comparison.json
+      - run: python -m sagaastro.paced_replay --width 1920 --height 1080 --fps 30 --seconds 20 --pattern dense --capture-queue 8 --archive-queue 4 --encode-workers 3 --cv-threads 1 --output paced-dense-cv1.json
       - uses: actions/upload-artifact@v4
         with:
           name: paced-policy-comparison
-          path: paced-policy-comparison.json
+          path: |
+            paced-policy-comparison.json
+            paced-dense-cv1.json
           if-no-files-found: error
