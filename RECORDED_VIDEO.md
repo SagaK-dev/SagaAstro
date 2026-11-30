@@ -69,3 +69,6 @@ No automatic source discovery or deletion. A batch successful structural
 processing count is not proof of full decode. A short requested range or
 failed item yields CLI exit code 2. Single recorded observe likewise exits 2
 for a short requested range or failed endpoint hash while preserving summary.
+
+## Annotated diagnostic export
+`python -m sagaastro.video_overlay recording.avi session output --start-frame 8 --end-frame 13` redecodes the exact source (SHA-256 before/after) sequentially, draws stored detection and track candidates, and exports a new MJPEG AVI with explicit frame-index mapping JSONL. Range must be inside processed frames; max 3600 output frames, source end <=100000, <=8.29 MP even dimensions and 1 GiB output. FPS is nominal backend or explicit --fps; CFR only, no audio or source PTS reproduction. Re-decode verifies output count/shape; source decoded pixel identity not established. Report exists only on success; partial output directory may remain on error. Source/session not changed. Scientific validity not established.

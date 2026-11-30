@@ -86,3 +86,5 @@ Run 46413116871 Ubuntu job 141828856436 233 discovered, 232 passed, one HEIF ski
 46413838823 completed 26/26. RAW adds numeric Bayer test and generated DNG decoder smoke, optional dependency isolated; pending CI. No real camera RAW fixture.
 
 e95169f run 46415099367 raw-smoke 141835666091 success (numeric Bayer and generated DNG); astronomy Ubuntu 141835666333 success. Added unordered endpoint geometry, antipodal ambiguity, same-photo FITS radiant and input-binding tests; new CI pending.
+
+Added annotated recorded range export test, decoded output count and source/log nonmutation/hash guards; latest CI pending. Not source pixel identity or timestamp validation.

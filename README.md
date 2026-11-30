@@ -113,3 +113,5 @@ Optional smartphone HEIC/HEIF pixel-only support: install `.[heif]`. Decoder ori
 Large photo opt-in: `python -m sagaastro.photo sky.jpg result --analysis-max-pixels 16000000`. FITS restricted TAN header coordinates and known-landmark photo pair difference (`python -m sagaastro.photo_registration reference.png moving.png landmarks.json result`) are diagnostic only. See PHOTO.md.
 
 Native photo tiles: `python -m sagaastro.photo sky.jpg result --tile-size 1024`. Experimental rotated/scaled pair alignment: add `--auto-method similarity` to `photo_registration --auto`. Aligned grayscale stack: `python -m sagaastro.photo_stack a.png b.png --output stack`. See PHOTO.md for limitations.
+
+Optional camera RAW: install `.[raw]` and analyze Bayer DNG/RAW as binned grayscale. Photo apparent radiant geometry: `python -m sagaastro.photo_radiants source.fits result radiants.json comparison.json`. Annotated recorded video: `python -m sagaastro.video_overlay recording.avi session output`. See PHOTO.md and RECORDED_VIDEO.md; diagnostic only.
