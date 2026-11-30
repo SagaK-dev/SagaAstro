@@ -11,6 +11,9 @@ MAX_PIXELS=16_000_000
 
 def load_photo(path,*,black=None,white=None):
     p=Path(path)
+    if p.suffix.lower() in (".heic",".heif"):
+        from .heif_photo import load_heif
+        return load_heif(p,black=black,white=white)
     if p.suffix.lower() in (".fit",".fits",".fts"):
         from .fits_photo import load_fits
         return load_fits(p,black=black,white=white)

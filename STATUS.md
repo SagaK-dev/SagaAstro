@@ -37,3 +37,5 @@ Recorded input range commit 9e4e5e6 run 46396014313 completed 21/21; Ubuntu comb
 Progress commit d520cd4 run 46396299238 completed 21/21, Ubuntu combined 194 tests. Event report commit 0584ac2 run 46396781782 Ubuntu combined 195 tests OK; codec job and other jobs pending at check. Added sequential batch, independent failure accounting, range status verification and CLI nonzero on incomplete requested range; new CI pending.
 
 Recorded batch fc237ec run 46397093919 22/22. Added still-photo decode, point/linear feature extraction, EXIF whitelist, explicit 16-bit stretch, original/overlay hashes, batch, GUI and optional prior-guided stellar diagnostic. Photo CI pending; real user photos and independent accuracy NOT_RUN.
+
+Photo smoke ee55a84 run 46401220088 Windows/macOS/Ubuntu each 8 tests successful; astronomy integration and remaining jobs pending at check. FITS primary images, same-raster astronomy tests, actual photo GUI smoke and optional pixel-only HEIF added; latest CI pending. No actual user photo or RAW/HDR/astrometry validation.

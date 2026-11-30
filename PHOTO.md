@@ -12,7 +12,7 @@ Supported local single-image formats: JPEG, PNG, TIFF, BMP, WebP, RGB or
 grayscale (16-bit unsigned grayscale PNG/TIFF with explicit linear conversion).
 64 MiB encoded and 16 million pixels; larger photos must be prepared externally
 with recorded geometry changes. Animated/multipage, alpha, palette, CMYK,
-RAW/HEIC and high-bit-depth RGB are not supported here. Format/mode
+RAW and high-bit-depth RGB are not supported here. Format/mode
 restrictions are deliberate. Decoder/security assumptions: trusted local files;
 no sandbox; header checks do not guarantee safe decoding.
 
@@ -43,3 +43,6 @@ shared inferred exposure time, source deletion or overall disk cap.
 ## FITS astronomical images
 Install .[full] (Astropy). Single uncompressed 2-D primary HDU only; BITPIX 8,16,32,-32,-64. Explicit physical black/white values required. Read stored values then apply BSCALE and BZERO according to https://docs.astropy.org/en/stable/io/fits/usage/image.html . Reject BLANK/nonfinite pixels, cubes, extensions and compressed input. No WCS interpretation or row flip; model must match NumPy row-zero array geometry. DATE-OBS/DATE-END/TIMESYS are unverified headers; no inferred UTC. No FITS photometric calibration.
     python -m sagaastro.photo exposure.fits result --black 1000 --white 8000
+
+## Optional smartphone HEIC/HEIF
+Install `python -m pip install '.[heif]'` in addition to the normal dependencies. Single primary image, 8-bit decoder output (HDR conversion enabled), 64 MiB and 16 million pixels. Decoder geometry/orientation may differ from encoded raster; astronomy matching is disabled for this format. No EXIF/GPS extraction, tone-map or HDR photometry claim; source bits are unknown. Reference https://pillow-heif.readthedocs.io/en/stable/reference/API.html . iPhone originals and multi-image/Live Photo pairs have not been validated.

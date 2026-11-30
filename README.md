@@ -107,3 +107,5 @@ Multiple recorded inputs (explicit paths, independent output sessions): `python 
 Install `python -m pip install '.[photo]'` or `.[full]`. Choose Analyze photo in the desktop app or run `python -m sagaastro.photo sky.jpg photo-result`. Outputs point/linear feature candidates, annotated PNG and provenance report. Optional prior-guided stellar diagnostic requires local catalog, model, site profile and explicit UTC. `python -m sagaastro.photo_batch a.jpg b.png --output photo-batch`. See PHOTO.md.
 
 Astronomy FITS photo support: `python -m sagaastro.photo image.fits result --black 1000 --white 8000` with `.[full]`. Single primary 2-D uncompressed FITS, explicit physical-value stretch; WCS not interpreted.
+
+Optional smartphone HEIC/HEIF pixel-only support: install `.[heif]`. Decoder orientation is unverified, so catalog fitting is disabled for HEIF. No camera RAW support yet.

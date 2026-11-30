@@ -60,3 +60,5 @@ Extend existing local replay to sequential frame ranges and source frame provena
 Recorded input review adds explicit sequential multi-file batch and range completion accounting; user source samples, native GUI acceptance, VFR/PTS/HDR validation, timestamp-bound astronomy and annotated video output remain open.
 
 Still-photo priority: separate pixel-only analysis from temporal detection, support bounded RGB/gray photos and 16-bit grayscale, metadata/time provenance, local overlay, optional catalog diagnostic, GUI and batch. Next: real photo acceptance, RAW/HEIC/FITS/large image support, astrometric calibration, annotated video export and verified VFR timestamps.
+
+Photo extension: bounded FITS primary 2D reader with explicit BSCALE/BZERO mapping, optional HEIF pixel-only decode, same-raster catalog regression, photo GUI smoke. Next actual user stills, RAW/large frame handling, independent calibrated geometry and timing, real photo detection evaluation, video PTS/export. No release or hardware gate promotion.

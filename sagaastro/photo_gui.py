@@ -32,7 +32,7 @@ class PhotoWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW",self.close)
         self.transient(parent)
     def choose_photo(self):
-        p=filedialog.askopenfilename(parent=self,filetypes=[("Photo","*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp *.fit *.fits *.fts"),("All files","*")])
+        p=filedialog.askopenfilename(parent=self,filetypes=[("Photo","*.jpg *.jpeg *.png *.tif *.tiff *.bmp *.webp *.fit *.fits *.fts *.heic *.heif"),("All files","*")])
         if p:self.source.set(p)
     def choose_parent(self):
         p=filedialog.askdirectory(parent=self)
