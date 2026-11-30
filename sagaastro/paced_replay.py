@@ -8,7 +8,8 @@ from .resource_monitor import ResourceMonitor
 from .events import write_json
 
 def paced_replay(*,width=640,height=480,fps=30,seconds=10,archive_policy="deferred",ring_bytes=32*1024*1024,
-                 queue_capacity=4,archive_queue_capacity=2,encode_workers=1,pattern="sparse",cv_threads=None):
+                 queue_capacity=4,archive_queue_capacity=2,encode_workers=1,pattern="sparse",cv_threads=None,dashboard=False):
+    if type(dashboard) is not bool:raise ValueError("invalid dashboard flag")
     import numpy as np
     import cv2
     if cv_threads is not None and (type(cv_threads) is not int or not 1<=cv_threads<=8):raise ValueError("invalid OpenCV thread limit")
@@ -44,11 +45,11 @@ def paced_replay(*,width=640,height=480,fps=30,seconds=10,archive_policy="deferr
             return Frame(i,image,datetime.now(timezone.utc).isoformat(),monotonic_ns(),None)
     if cv_threads is not None:cv2.setNumThreads(cv_threads)
     try:
-        return _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,cv2.getNumThreads())
+        return _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,cv2.getNumThreads(),dashboard)
     finally:
         if cv_threads is not None:cv2.setNumThreads(previous_threads)
 
-def _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,effective_cv_threads):
+def _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,queue_capacity,archive_queue_capacity,encode_workers,pattern,effective_cv_threads,dashboard=False):
     from .observe import observe
     from .verify import verify_session
     with TemporaryDirectory() as temp:
@@ -57,7 +58,7 @@ def _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,q
             t=perf_counter()
             result=observe(0,root/"session",capture_factory=lambda:source,
                            limit=total+1,pre=2,post=2,archive_policy=archive_policy,ring_bytes=ring_bytes,
-                           queue_capacity=queue_capacity,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers)
+                           queue_capacity=queue_capacity,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,progress=dashboard,dashboard=dashboard)
             elapsed=perf_counter()-t
         integrity=verify_session(root/"session")
         cap=result["capture"];count=result["processed_frames"]
@@ -70,7 +71,7 @@ def _run_paced(Source,width,height,fps,seconds,total,archive_policy,ring_bytes,q
                     elapsed_s=elapsed,processed_fps=count/elapsed,archive_policy=archive_policy,
                     queue_capacity=queue_capacity,archive_queue_capacity=archive_queue_capacity,encode_workers=encode_workers,pattern=pattern,opencv_threads=effective_cv_threads,
                     input_accounting_complete=(count==total),paced_trial_gate=("PASS" if count==total and source.late==0 else "FAIL"),
-                    capture=cap,archive=result["archive"],resources=monitor.report(),
+                    capture=cap,archive=result["archive"],resources=monitor.report(),dashboard_preview=result.get("dashboard_preview"),
                     integrity=integrity["status"],no_host_queue_drops=cap["queue_drops"]==0,
                     real_camera_30fps="NOT_RUN",sensor_latency_ms=None,
                     long_duration_hardware_soak="NOT_RUN",scientific_validity="NOT_ESTABLISHED")
@@ -87,9 +88,10 @@ def main():
     p.add_argument("--encode-workers",type=int,default=1)
     p.add_argument("--pattern",choices=("sparse","dense","quiet"),default="sparse")
     p.add_argument("--cv-threads",type=int)
+    p.add_argument("--dashboard",action="store_true")
     a=p.parse_args()
     r=paced_replay(width=a.width,height=a.height,fps=a.fps,seconds=a.seconds,archive_policy=a.archive_policy,queue_capacity=a.capture_queue,
-                   archive_queue_capacity=a.archive_queue,encode_workers=a.encode_workers,pattern=a.pattern,cv_threads=a.cv_threads)
+                   archive_queue_capacity=a.archive_queue,encode_workers=a.encode_workers,pattern=a.pattern,cv_threads=a.cv_threads,dashboard=a.dashboard)
     if a.output:write_json(a.output,r)
     print(json.dumps(r,indent=2,allow_nan=False))
 

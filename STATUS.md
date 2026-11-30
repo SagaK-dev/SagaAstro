@@ -87,3 +87,5 @@ Named GUI b47b433 run 46424948420 Ubuntu astronomy 250 discovered/248 passed/2 o
 08c0758 run 46425369899 last checked 23 success, 6 macOS queued. Optional latest-only dashboard transport with host telemetry and night preview added; CI pending.
 
 Dashboard GUI integration, cooperative stop and virtual-display recorded child smoke added; latest CI pending.
+
+ef69370 run 46426478961 Ubuntu astronomy 254 discovered/252 passed/2 optional skips; preview parity passed. 1d064b8 run 46426750612 Ubuntu astronomy 255 discovered/253 passed/2 skips and dashboard GUI smoke success. Added optional RSS, active-session policy, cooperative stop regression and paired 1080p paced preview benchmark; latest CI pending.

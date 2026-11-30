@@ -49,3 +49,36 @@ class PreviewTests(unittest.TestCase):
             self.assertFalse((root/"base/latest-preview.json").exists())
             r,_=read_preview(root/"preview");self.assertEqual(r["index"],15)
             self.assertEqual(b["dashboard_preview"]["errors"],0)
+
+    def test_cooperative_stop_and_preview_finalization(self):
+        import numpy as np,time,threading
+        from datetime import datetime,timezone
+        from sagaastro.capture import Frame
+        from sagaastro.observe import observe
+        from sagaastro.progress import request_stop
+        from sagaastro.verify import verify_session
+        from sagaastro.live_preview import read_preview
+        class Source:
+            def __init__(self):self.i=0
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self):
+                time.sleep(.02);i=self.i;self.i+=1
+                if i>=250:return None
+                return Frame(i,np.zeros((64,64,3),np.uint8),datetime.now(timezone.utc).isoformat(),time.monotonic_ns(),None)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"session";result=[];errors=[]
+            def work():
+                try:result.append(observe(0,root,capture_factory=Source,progress=True,dashboard=True,archive_policy="deferred"))
+                except Exception as e:errors.append(e)
+            thread=threading.Thread(target=work);thread.start()
+            deadline=time.monotonic()+5
+            while not (root/"latest-preview.json").exists() and thread.is_alive() and time.monotonic()<deadline:time.sleep(.02)
+            if root.is_dir():request_stop(root)
+            thread.join(10)
+            self.assertFalse(thread.is_alive());self.assertFalse(errors,errors)
+            self.assertEqual(result[0]["termination"],"USER_STOP")
+            self.assertLess(result[0]["processed_frames"],250)
+            self.assertTrue(result[0]["dashboard_preview"]["worker_stopped"])
+            self.assertEqual(verify_session(root)["status"],"CONSISTENT")
+            r,_=read_preview(root);self.assertEqual(r["telemetry"]["processed_frames"],result[0]["processed_frames"])

@@ -38,6 +38,11 @@ class PreviewPublisher:
         self.root=Path(root);self.interval=interval;self.night=night
         self.cv=Condition();self.pending=None;self.closing=False
         self.offered=self.replaced=self.published=self.errors=0
+        self.process=None
+        try:
+            import psutil
+            self.process=psutil.Process()
+        except (ImportError,OSError):pass
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-preview")
         self.thread.start()
     def offer(self,image,row,telemetry):
@@ -59,12 +64,16 @@ class PreviewPublisher:
         jpeg=encoded.tobytes()
         try:free=disk_usage(self.root).free
         except OSError:free=None
+        rss=None
+        if self.process is not None:
+            try:rss=int(self.process.memory_info().rss)
+            except Exception:pass
         packet=dict(format_version=1,kind="LATEST_DIAGNOSTIC_NOT_EVIDENCE",index=row["index"],source_frame_index=row["source_frame_index"],
             generation=row["generation"],arrival_utc=row["arrival_utc"],media_position_ms=row["media_position_ms"],
             timing_status=row["timing_status"],presentation_timestamp=row["presentation_timestamp"],
             candidate_count=len(row["detection"]["blobs"]),track_assignments=len(row["tracking"]["assignments"]),
             host_age_ms=max(0,monotonic_ns()-row["arrival_monotonic_ns"])/1e6,
-            telemetry=telemetry,disk_free_bytes=free,width=out.shape[1],height=out.shape[0],night=self.night,
+            telemetry=telemetry,disk_free_bytes=free,process_rss_bytes=rss,width=out.shape[1],height=out.shape[0],night=self.night,
             jpeg_sha256=sha256(jpeg).hexdigest(),jpeg_base64=base64.b64encode(jpeg).decode("ascii"))
         data=json.dumps(packet,allow_nan=False,separators=(",",":")).encode()
         if len(data)>MAX_PACKET:raise ValueError("preview packet budget")
@@ -91,7 +100,7 @@ class PreviewPublisher:
         with self.cv:self.closing=True;self.cv.notify_all()
         self.thread.join(5)
         return dict(offered=self.offered,replaced=self.replaced,published=self.published,errors=self.errors,
-            worker_stopped=not self.thread.is_alive(),interval_s=self.interval,night=self.night,
+            worker_stopped=not self.thread.is_alive(),counts_final=not self.thread.is_alive(),interval_s=self.interval,night=self.night,
             scope="PREVIEW_ONLY_NOT_CAPTURE_OR_ARCHIVE_DROPS",latest_file="latest-preview.json")
 
 def read_preview(root):

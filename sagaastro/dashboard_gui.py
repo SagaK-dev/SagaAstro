@@ -52,7 +52,7 @@ class DashboardWindow(tk.Toplevel):
                 f"Frame {r['index']} | source {r['source_frame_index']} | generation {r['generation']} | candidates {r['candidate_count']} | tracks {r['track_assignments']}\n"
                 f"Host avg FPS: {fps:.1f} | capture queue {t['capture_queue_depth']}/{t['capture_queue_capacity']} | host queue drops {t['capture_queue_drops']}\n"
                 f"Archive processed {t['archive_processed']}/{t['archive_submitted']} | queue {t['archive_queue_depth']}/{t['archive_queue_capacity']} | events started {t['events_started']}\n"
-                f"Evidence PNG {mb(t['evidence_png_bytes'])} / {mb(t['session_png_bytes_limit'])} | free disk {mb(r['disk_free_bytes'])}\n"
+                f"Evidence PNG {mb(t['evidence_png_bytes'])} / {mb(t['session_png_bytes_limit'])} | free disk {mb(r['disk_free_bytes'])} | process RSS {mb(r.get('process_rss_bytes'))}\n"
                 f"Host age at preview generation {r['host_age_ms']:.1f} ms | media position {r['media_position_ms']} ms | {r['timing_status']}"
                 if fps is not None else "Host rate not available")
             stale=self.last_received is not None and monotonic()-self.last_received>2

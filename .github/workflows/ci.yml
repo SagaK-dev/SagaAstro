@@ -279,3 +279,19 @@ jobs:
       - run: python -m pip install -r requirements-photo.txt
       - run: sudo apt-get update && sudo apt-get install -y xvfb xauth
       - run: PYTHONPATH=. xvfb-run -a python tests/dashboard_gui_smoke.py
+
+  dashboard-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-video.txt "psutil>=6,<9"
+      - run: python -m sagaastro.dashboard_benchmark --seconds 5 --repeats 2 --output dashboard-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-comparison
+          path: dashboard-comparison.json
+          if-no-files-found: error

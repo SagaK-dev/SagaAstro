@@ -270,6 +270,7 @@ def run(db_path):
     dashboard_enabled=tk.BooleanVar(value=False)
     night_preview=tk.BooleanVar(value=False)
     dashboard_window=None
+    active_dashboard=False
     progress_value=tk.DoubleVar(value=0)
     def stop_active():
         if child is None or child.poll() is not None:return
@@ -306,7 +307,7 @@ def run(db_path):
         except (OSError,ValueError,KeyError,TypeError):
             state.set(f"Observation process exited: {code}. No readable summary; incomplete.")
     def launch(camera):
-        nonlocal child,active_session,dashboard_window
+        nonlocal child,active_session,dashboard_window,active_dashboard
         if child is not None and child.poll() is None:
             messagebox.showinfo("Running","Stop the active observation first.",parent=root)
             return
@@ -352,6 +353,7 @@ def run(db_path):
                 end_frame=None if camera or not end_frame.get().strip() else int(end_frame.get()),
                 preview=(camera or video_preview.get()) and not dashboard,progress=True,decoder="opencv" if camera else video_decoder.get(),dashboard=dashboard,night_preview=night_preview.get())
             child=subprocess.Popen(command,shell=False)
+            active_dashboard=dashboard
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
             return
@@ -435,7 +437,7 @@ def run(db_path):
         nonlocal dashboard_window
         if child is None or child.poll() is not None:return
         if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.lift();return
-        if not dashboard_enabled.get():return
+        if not active_dashboard:return
         from .dashboard_gui import DashboardWindow
         dashboard_window=DashboardWindow(root,active_session,child,stop_active)
     ttk.Button(dashboard_options,text="Show dashboard",command=show_dashboard).pack(side="left",padx=4)

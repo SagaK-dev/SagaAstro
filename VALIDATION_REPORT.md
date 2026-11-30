@@ -108,3 +108,5 @@ Named sky synthetic integration now checks fitted model, catalog names/chords, t
 Dashboard tests cover latest-only replacement, bounded JPEG, immutable input, night rendering and recorded replay detection/archive equality with preview disabled/enabled. New CI pending. Synthetic only.
 
 Dashboard GUI smoke covers real local child process, 60-frame generated video, final preview/status and session verification. New CI pending; no physical camera or native display evidence.
+
+46426478961 Ubuntu 141874648938 preview tests passed, 254 discovered/252 passed/2 skips. 46426750612 Ubuntu 141875558520 255 discovered/253 passed/2 skips; GUI 141875558491 DASHBOARD_GUI_SMOKE_PASS (60 frames). Added cooperative stop test and alternating paired synthetic 1080p30 dashboard benchmark, pending CI. No real hardware validation.
