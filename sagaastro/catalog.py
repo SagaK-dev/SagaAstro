@@ -62,7 +62,7 @@ def search(catalog,query):
     if not key: return []
     return [s for s in catalog.stars if key in s.id.casefold()][:100]
 
-def predict(catalog,utc,latitude_deg,longitude_deg,height_m,*,max_stars=1000):
+def predict(catalog,utc,latitude_deg,longitude_deg,height_m,*,max_stars=1000,allow_prediction=False,max_prediction_days=90):
     """Vectorized offline geometric predictions; no observed matches."""
     from astropy import units as u
     from astropy.coordinates import SkyCoord,AltAz
@@ -70,8 +70,13 @@ def predict(catalog,utc,latitude_deg,longitude_deg,height_m,*,max_stars=1000):
     if type(max_stars) is not int or not 1<=max_stars<=10000: raise ValueError("invalid prediction limit")
     ordered=sorted(catalog.stars,key=lambda s:(s.magnitude is None,s.magnitude if s.magnitude is not None else 0,s.id))[:max_stars]
     site=_site(latitude_deg,longitude_deg,height_m)
-    with _offline(utc) as (t,meta):
-        c=SkyCoord(ra=[s.ra_deg for s in ordered]*u.deg,dec=[s.dec_deg for s in ordered]*u.deg,frame="icrs")
+    with _offline(utc,allow_prediction=allow_prediction,max_prediction_days=max_prediction_days) as (t,meta):
+        if catalog.metadata.get("format")=="GAIA_DR3_LOCAL_CSV_V1":
+            from .gaia import propagate
+            coords=[propagate(s,float(t.tcb.jyear)) for s in ordered]
+        else:
+            coords=[(s.ra_deg,s.dec_deg) for s in ordered]
+        c=SkyCoord(ra=[p[0] for p in coords]*u.deg,dec=[p[1] for p in coords]*u.deg,frame="icrs")
         h=c.transform_to(AltAz(obstime=t,location=site,pressure=0*u.hPa))
         return dict(stars=[dict(id=s.id,azimuth_deg=float(a),altitude_deg=float(b),magnitude=s.magnitude,
                                 status="PREDICTED") for s,a,b in zip(ordered,h.az.degree,h.alt.degree)],

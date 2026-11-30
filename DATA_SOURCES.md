@@ -10,3 +10,5 @@
   redistribution audit remains open. No data files vendored in repository.
 
 Local CSV import now supported with caller-declared source/version/license/frame/epoch, CSV SHA-256 and manifest SHA-256. No real catalog data fetched or redistributed; no license verification or proper-motion propagation.
+
+Gaia DR3 candidate: ESA data model https://gea.esac.esa.int/archive/documentation/GDR3/Gaia_archive/chap_datamodel/sec_dm_main_source_catalogue/ssec_dm_gaia_source.html and credit instructions https://gea.esac.esa.int/archive/documentation/GDR3/Miscellaneous/sec_credit_and_citation_instructions/ . Live archive returned a DR4 preparation notice at review; cached documentation describes credit requirements, not a completed redistribution review. No actual export downloaded. Local converter requires user export/query, hashes and declared unverified rights. Gaia G magnitude is not visual V. Direction-only proper motion at TCB J2016.0, no parallax/perspective acceleration. Built-in Astropy/ERFA solar-system ephemerides: https://docs.astropy.org/en/stable/coordinates/solarsystem.html . Offline IERS-A opt-in, final IERS-B default; prediction lead limited and labeled.

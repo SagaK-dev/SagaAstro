@@ -12,3 +12,5 @@
 | Real hardware, GUI smoke, long duration, performance, independent scientific validation | NOT_RUN / NOT_ESTABLISHED |
 
 CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job); c8f4d80 run 46368670185 12/12; 7d197cb run 46368876874 12/12. Subsequent changes require their own CI. Latest PR description records checked run IDs.
+
+M4 follow-up: Gaia DR3 local import and proper-motion prototype, offline IERS-A opt-in and built-in solar-system predictions added; CI pending. No real Gaia export or rights clearance.
