@@ -76,3 +76,5 @@ bc20efb run 46411357418 Ubuntu job 141822812974: 221 discovered, 220 passed, opt
 46411801700 completed 26/26; Ubuntu combined 141824333589 226 discovered, 225 passed, 1 optional HEIF skip. 46412036737 Ubuntu 141825151135 227 discovered, 226 passed, 1 optional HEIF skip; rotated raster end-to-end passed. Photo GUI job 141825151386 PHOTO_GUI_SMOKE_PASS: single photo, pair and stack. Added labeled photo candidate metrics, new CI pending. Synthetic only.
 
 Sparse seam stitching tests: 650-pixel line crossing three cores, diagonal disconnected segments, foreground cap and true edge exclusion. CI pending; synthetic only.
+
+Stack regressions: synthetic gain/offset, low-coverage rejection guard, full aligned stack and hash tampering. New CI pending.

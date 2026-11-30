@@ -26,6 +26,9 @@ class PhotoSeriesWindow(tk.Toplevel):
         for text,value,options in (("Operation",self.mode,("pair","stack")),("Association",self.method,("translation","similarity"))):
             ttk.Label(row,text=text).pack(side="left",padx=3)
             ttk.Combobox(row,textvariable=value,values=options,state="readonly",width=13).pack(side="left",padx=3)
+        self.normalize=tk.BooleanVar(value=False);self.clip=tk.BooleanVar(value=False)
+        ttk.Checkbutton(self,text="Stack: relative gain / offset correction",variable=self.normalize).pack()
+        ttk.Checkbutton(self,text="Stack: reject outliers (>=5 frames, sigma=3)",variable=self.clip).pack()
         self.button=ttk.Button(self,text="Run local analysis",command=self.start);self.button.pack(pady=4)
         ttk.Label(self,textvariable=self.status,wraplength=710).pack(padx=10,pady=4)
         self.image_label=ttk.Label(self);self.image_label.pack(expand=True)
@@ -49,6 +52,8 @@ class PhotoSeriesWindow(tk.Toplevel):
         if self.pending:return
         try:
             mode,method=self.mode.get(),self.method.get()
+            normalize=self.normalize.get();clip_sigma=3. if self.clip.get() else None
+            if mode=="pair" and (normalize or clip_sigma is not None):raise ValueError("correction controls apply to stack only")
             if mode not in ("pair","stack") or method not in ("translation","similarity"):raise ValueError("invalid operation")
             if not self.reference.get() or not self.output.get():raise ValueError("reference and output parent required")
             paths=[Path(self.reference.get()),*(Path(p) for p in self.moving)]
@@ -69,7 +74,7 @@ class PhotoSeriesWindow(tk.Toplevel):
                     preview=target/"positive.png"
                 else:
                     from .photo_stack import stack_photos,verify_stack
-                    r=stack_photos(paths,target,method=method);check=verify_stack(target,paths)
+                    r=stack_photos(paths,target,method=method,normalize=normalize,clip_sigma=clip_sigma);check=verify_stack(target,paths)
                     summary=f"{len(r['inputs'])} aligned photos; coverage {r['coverage_min']}–{r['coverage_max']}"
                     preview=target/"mean.png"
                 self.result.put((target,preview,summary,check["status"],None))

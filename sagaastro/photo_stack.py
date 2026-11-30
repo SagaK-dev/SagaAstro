@@ -8,7 +8,10 @@ from .verify import _json,_regular
 
 MAX_PIXELS=4_000_000
 
-def stack_photos(sources,destination,*,method="similarity"):
+def stack_photos(sources,destination,*,method="similarity",normalize=False,clip_sigma=None):
+    from math import isfinite
+    if type(normalize) is not bool or (clip_sigma is not None and (type(clip_sigma) not in (int,float) or not isfinite(clip_sigma) or not 2<=clip_sigma<=8)):
+        raise ValueError("invalid stack correction settings")
     import numpy as np,cv2
     from .photo_auto import auto_landmarks
     from .photo_similarity import similarity_landmarks
@@ -25,7 +28,11 @@ def stack_photos(sources,destination,*,method="similarity"):
         return image,meta
     ref,meta=load(paths[0])
     h,w=ref.shape
-    acc=ref.astype(np.uint32);coverage=np.ones((h,w),np.uint16)
+    if clip_sigma is not None and (len(paths)<5 or len(paths)*h*w>24_000_000):
+        raise ValueError("clipping needs 5–16 frames and <=24 million samples")
+    acc=ref.astype(np.float32 if normalize else np.uint32);coverage=np.ones((h,w),np.uint16)
+    images=[ref.astype(np.float32)] if clip_sigma is not None else None
+    masks=[np.ones((h,w),bool)] if clip_sigma is not None else None
     inputs=[dict(source=meta,role="REFERENCE",registration=None,association=None)]
     hashes={meta["sha256"]}
     for path in paths[1:]:
@@ -42,15 +49,30 @@ def stack_photos(sources,destination,*,method="similarity"):
         valid=weights>=1-1e-6
         overlap=float(valid.mean())
         if overlap<.5:raise ValueError("stack overlap below 50 percent")
-        acc[valid]+=aligned[valid]
-        coverage[valid]+=1
+        correction=None
+        if normalize:
+            from .stack_robust import normalize_aligned
+            aligned,correction=normalize_aligned(ref,aligned,valid,pairs["training"],pairs["holdout"])
+        if images is not None:
+            images.append(aligned.astype(np.float32,copy=False));masks.append(valid)
+        else:
+            acc[valid]+=aligned[valid]
+            coverage[valid]+=1
         inputs.append(dict(source=m,role="ALIGNED",registration=fit,association=association,
-                           landmarks=pairs,overlap_fraction=overlap))
+                           landmarks=pairs,overlap_fraction=overlap,normalization=correction))
         del moving,aligned,weights,valid
-    mean=np.rint(acc/coverage).astype(np.uint8)
+    rejected=None
+    if images is not None:
+        from .stack_robust import robust_mean
+        mean,coverage,rejected=robust_mean(images,masks,sigma=clip_sigma)
+    else:mean=acc/coverage
+    clipped_low=int((mean<0).sum());clipped_high=int((mean>255).sum())
+    mean=np.rint(np.clip(mean,0,255)).astype(np.uint8)
     root.mkdir(parents=True,exist_ok=False)
     outputs={}
-    for name,image in (("mean.png",mean),("coverage.png",coverage)):
+    products=[("mean.png",mean),("coverage.png",coverage)]
+    if rejected is not None:products.append(("rejected.png",rejected))
+    for name,image in products:
         ok,encoded=cv2.imencode(".png",image)
         if not ok:raise OSError("stack encoding failed")
         payload=encoded.tobytes()
@@ -60,7 +82,10 @@ def stack_photos(sources,destination,*,method="similarity"):
                 association_method=method,width=w,height=h,inputs=inputs,outputs=outputs,
                 coverage_min=int(coverage.min()),coverage_max=int(coverage.max()),
                 full_coverage_fraction=float((coverage==len(paths)).mean()),
-                exposure_normalization="NOT_MODELED",outlier_rejection="NOT_MODELED",
+                exposure_normalization="RELATIVE_APERTURE_GAIN_OFFSET" if normalize else "NOT_MODELED",
+                outlier_rejection="MEDIAN_MAD_MIN_5_VALID" if rejected is not None else "NOT_MODELED",
+                clip_sigma=clip_sigma,rejected_samples=int(rejected.sum()) if rejected is not None else 0,
+                output_clipped_low=clipped_low,output_clipped_high=clipped_high,
                 photometry="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED")
     write_json(root/"stack-report.json",result)
     return result
@@ -70,7 +95,10 @@ def verify_stack(directory,sources=None):
     try:
         if root.is_symlink() or not root.is_dir():raise ValueError("unsafe stack root")
         r=_json(root/"stack-report.json")
-        if r["format_version"]!=1 or r["input_kind"]!="PHOTO_STACK" or set(r["outputs"])!={"mean.png","coverage.png"}:raise ValueError("invalid stack report")
+        if r["format_version"]!=1 or r["input_kind"]!="PHOTO_STACK"  :raise ValueError("invalid stack report")
+        expected={"mean.png","coverage.png"}
+        if r.get("outlier_rejection")=="MEDIAN_MAD_MIN_5_VALID":expected.add("rejected.png")
+        if set(r["outputs"])!=expected:raise ValueError("stack output set mismatch")
         def check(p,meta,size_key):
             p=_regular(Path(p))
             if p.stat().st_size!=meta[size_key]:raise ValueError("size mismatch")
@@ -88,12 +116,13 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("sources",nargs="+",type=Path);p.add_argument("--output",required=True,type=Path)
     p.add_argument("--method",choices=("translation","similarity"),default="similarity");p.add_argument("--verify",action="store_true")
+    p.add_argument("--normalize",action="store_true");p.add_argument("--clip-sigma",type=float)
     a=p.parse_args()
     try:
         if a.verify:
             r=verify_stack(a.output,a.sources);print(json.dumps(r,indent=2))
             return 0 if r["status"]=="CONSISTENT" else 2
-        r=stack_photos(a.sources,a.output,method=a.method)
+        r=stack_photos(a.sources,a.output,method=a.method,normalize=a.normalize,clip_sigma=a.clip_sigma)
         print(json.dumps({k:v for k,v in r.items() if k!="inputs"},indent=2))
     except (ValueError,OSError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Stack failed: {e}\n")
 if __name__=="__main__":raise SystemExit(main())
