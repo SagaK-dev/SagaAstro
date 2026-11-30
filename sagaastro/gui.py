@@ -267,6 +267,9 @@ def run(db_path):
     end_frame=tk.StringVar(value="")
     video_preview=tk.BooleanVar(value=False)
     video_decoder=tk.StringVar(value="opencv")
+    dashboard_enabled=tk.BooleanVar(value=False)
+    night_preview=tk.BooleanVar(value=False)
+    dashboard_window=None
     progress_value=tk.DoubleVar(value=0)
     def stop_active():
         if child is None or child.poll() is not None:return
@@ -303,7 +306,7 @@ def run(db_path):
         except (OSError,ValueError,KeyError,TypeError):
             state.set(f"Observation process exited: {code}. No readable summary; incomplete.")
     def launch(camera):
-        nonlocal child,active_session
+        nonlocal child,active_session,dashboard_window
         if child is not None and child.poll() is None:
             messagebox.showinfo("Running","Stop the active observation first.",parent=root)
             return
@@ -316,6 +319,11 @@ def run(db_path):
             return
         if not camera and video_decoder.get()=="pyav" and not find_spec("av"):
             messagebox.showerror("Dependencies","Install sagaastro[pts] for PyAV decoding.",parent=root);return
+        dashboard=dashboard_enabled.get()
+        if dashboard and not find_spec('PIL'):
+            messagebox.showerror('Dependencies','Install Pillow (requirements-photo.txt) for the dashboard.',parent=root);return
+        if night_preview.get() and not dashboard:
+            messagebox.showerror('Dashboard','Red preview requires integrated dashboard.',parent=root);return
         if camera:
             source=simpledialog.askinteger("Camera","Local camera index (0–63)",minvalue=0,maxvalue=63,parent=root)
             if source is None: return
@@ -333,7 +341,7 @@ def run(db_path):
         if not messagebox.askyesno("Start observation",
             "Open selected local input and save candidate frames and profile data locally? "
             "The profile may contain precise coordinates. Use Stop observation or Q/Esc in preview. "
-            "Most profile fields are not yet applied.",parent=root):
+            "Most profile fields are not yet applied. "+("Dashboard retains the latest local diagnostic JPEG, including non-event frames." if dashboard else ""),parent=root):
             return
         try:
             record=store.get(profile_id)
@@ -342,11 +350,15 @@ def run(db_path):
                 archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get(),
                 capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()),start_frame=0 if camera else int(start_frame.get()),
                 end_frame=None if camera or not end_frame.get().strip() else int(end_frame.get()),
-                preview=camera or video_preview.get(),progress=True,decoder="opencv" if camera else video_decoder.get())
+                preview=(camera or video_preview.get()) and not dashboard,progress=True,decoder="opencv" if camera else video_decoder.get(),dashboard=dashboard,night_preview=night_preview.get())
             child=subprocess.Popen(command,shell=False)
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
             return
+        if dashboard:
+            from .dashboard_gui import DashboardWindow
+            if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.close()
+            dashboard_window=DashboardWindow(root,active_session,child,stop_active)
         progress_value.set(0)
         stop_button.configure(state="normal")
         state.set("Opening/hashing local input…")
@@ -416,6 +428,17 @@ def run(db_path):
     ttk.Label(video_options,text="End (exclusive, blank=all)").pack(side="left")
     ttk.Entry(video_options,textvariable=end_frame,width=8).pack(side="left",padx=4)
     ttk.Checkbutton(video_options,text="Video preview",variable=video_preview).pack(side="left",padx=4)
+    dashboard_options=ttk.Frame(root);dashboard_options.pack(pady=4)
+    ttk.Checkbutton(dashboard_options,text="Integrated dashboard (local latest JPEG)",variable=dashboard_enabled).pack(side="left",padx=4)
+    ttk.Checkbutton(dashboard_options,text="Dim red preview",variable=night_preview).pack(side="left",padx=4)
+    def show_dashboard():
+        nonlocal dashboard_window
+        if child is None or child.poll() is not None:return
+        if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.lift();return
+        if not dashboard_enabled.get():return
+        from .dashboard_gui import DashboardWindow
+        dashboard_window=DashboardWindow(root,active_session,child,stop_active)
+    ttk.Button(dashboard_options,text="Show dashboard",command=show_dashboard).pack(side="left",padx=4)
     video_tools=ttk.Frame(root);video_tools.pack(pady=4)
     ttk.Label(video_tools,text="Recorded decoder:").pack(side="left")
     ttk.Combobox(video_tools,textvariable=video_decoder,values=("opencv","pyav"),state="readonly",width=10).pack(side="left",padx=4)

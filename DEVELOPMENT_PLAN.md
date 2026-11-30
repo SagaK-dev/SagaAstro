@@ -102,3 +102,5 @@ Named sky desktop integration, tentative star/planet conflict rejection and synt
 Local catalog browser and bounded structural search added. Actual catalog data import, rights review and real-sky evaluation remain operator tasks; no auto-download.
 
 Optional asynchronous latest-only diagnostic preview transport and host counters added; next desktop integration and measured display overhead, real hardware validation.
+
+Desktop integrated dashboard opt-in and diagnostic red preview. Next paired paced replay preview overhead, responsive stop and real camera acceptance.

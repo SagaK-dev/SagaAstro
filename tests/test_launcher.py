@@ -68,3 +68,10 @@ class LauncherTests(unittest.TestCase):
             cmd=observation_command(source,root/"session",db,str(uuid4()),1,decoder="pyav",preview=False)
             self.assertEqual(cmd[cmd.index("--decoder")+1],"pyav")
             with self.assertRaises(ValueError):observation_command(0,root/"session",db,str(uuid4()),1,decoder="pyav")
+
+    def test_dashboard_headless_camera_cooperative_stop(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);db=root/"db";db.touch()
+            cmd=observation_command(0,root/"session",db,str(uuid4()),1,preview=False,progress=True,dashboard=True,night_preview=True)
+            self.assertIn("--dashboard",cmd);self.assertIn("--night-preview",cmd);self.assertNotIn("--preview",cmd)
+            with self.assertRaises(ValueError):observation_command(0,root/"bad",db,str(uuid4()),1,preview=False,dashboard=True)

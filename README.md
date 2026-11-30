@@ -117,3 +117,5 @@ Native photo tiles: `python -m sagaastro.photo sky.jpg result --tile-size 1024`.
 Optional camera RAW: install `.[raw]` and analyze Bayer DNG/RAW as binned grayscale. Photo apparent radiant geometry: `python -m sagaastro.photo_radiants source.fits result radiants.json comparison.json`. Annotated recorded video: `python -m sagaastro.video_overlay recording.avi session output`. See PHOTO.md and RECORDED_VIDEO.md; diagnostic only.
 
 Named sky photo predictions: add `--labels labels.json --bodies moon mars` to an explicit local catalog/model/profile/UTC photo analysis. `Local catalog` in desktop or `python -m sagaastro.catalog_manage stars.csv manifest.json --labels labels.json --query name` validates and searches local data. No confirmed celestial identity, official constellation dataset, or rights verification. See PHOTO.md.
+
+Opt-in Integrated dashboard in desktop shows a latest-only candidate preview and host pipeline telemetry; red preview optional. CLI `--progress --dashboard [--night-preview]`. Retains one local lossy diagnostic JPEG (possibly a non-event); not evidence. See OBSERVATION.md.

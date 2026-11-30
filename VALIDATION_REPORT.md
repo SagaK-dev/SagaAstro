@@ -106,3 +106,5 @@ Named sky synthetic integration now checks fitted model, catalog names/chords, t
 46424948420 Ubuntu 141869403362 250 discovered/248 passed/2 optional skips; integrated synthetic named photo and star/planet conflict tests passed. Named sky GUI 141869402062 NAMED_SKY_GUI_SMOKE_PASS. Added constellation group label and catalog browser worker test; latest CI pending.
 
 Dashboard tests cover latest-only replacement, bounded JPEG, immutable input, night rendering and recorded replay detection/archive equality with preview disabled/enabled. New CI pending. Synthetic only.
+
+Dashboard GUI smoke covers real local child process, 60-frame generated video, final preview/status and session verification. New CI pending; no physical camera or native display evidence.
