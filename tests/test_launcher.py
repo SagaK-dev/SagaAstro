@@ -41,3 +41,13 @@ class LauncherTests(unittest.TestCase):
             self.assertIn("--resource-monitor",cmd)
             with self.assertRaises(ValueError):
                 observation_command(0,root/"session",db,str(uuid4()),1,ring_mb=513)
+
+    def test_queue_and_workers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);db=root/"db.sqlite3";db.touch()
+            cmd=observation_command(0,root/"session",db,str(uuid4()),1,archive_policy="deferred",
+                                    capture_queue=8,archive_queue=4,encode_workers=3)
+            for flag,value in (("--capture-queue","8"),("--archive-queue","4"),("--encode-workers","3")):
+                self.assertEqual(cmd[cmd.index(flag)+1],value)
+            with self.assertRaises(ValueError):
+                observation_command(0,root/"session",db,str(uuid4()),1,encode_workers=2)

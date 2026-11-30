@@ -164,7 +164,7 @@ class Editor(tk.Toplevel):
 def run(db_path):
     root = tk.Tk()
     root.title("SagaAstro — configuration foundation")
-    root.geometry("760x450")
+    root.geometry("800x510")
     try:
         store = Store(db_path)
     except Exception as error:
@@ -259,6 +259,9 @@ def run(db_path):
     archive_policy=tk.StringVar(value="eager")
     ring_mb=tk.StringVar(value="32")
     monitor_resources=tk.BooleanVar(value=False)
+    capture_queue=tk.StringVar(value="4")
+    archive_queue=tk.StringVar(value="2")
+    encode_workers=tk.StringVar(value="1")
     def poll_child():
         nonlocal child
         if child is None:
@@ -303,7 +306,8 @@ def run(db_path):
         try:
             record=store.get(profile_id)
             command=observation_command(source,Path(parent)/name,store.path,profile_id,record["revision"],
-                archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get())
+                archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get(),
+                capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()))
             child=subprocess.Popen(command,shell=False)
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
@@ -340,7 +344,11 @@ def run(db_path):
     ttk.Label(policies,text="Ring MiB:").pack(side="left")
     ttk.Entry(policies,textvariable=ring_mb,width=6).pack(side="left",padx=4)
     ttk.Checkbutton(policies,text="Resource samples",variable=monitor_resources).pack(side="left",padx=4)
-    ttk.Label(root,text="Deferred uses decoded RAM; byte limit may shorten pre-roll.").pack()
+    tuning=ttk.Frame(root);tuning.pack(pady=4)
+    for label,value,maximum in (("Capture queue",capture_queue,32),("Archive queue",archive_queue,16),("PNG workers",encode_workers,4)):
+        ttk.Label(tuning,text=label).pack(side="left",padx=3)
+        ttk.Spinbox(tuning,from_=1,to=maximum,textvariable=value,width=4).pack(side="left",padx=3)
+    ttk.Label(root,text="Deferred uses decoded RAM; bigger queues may increase latency. Eager requires one PNG worker.").pack()
     ttk.Label(root,textvariable=state).pack(pady=4)
     refresh()
     if not profiles:

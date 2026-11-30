@@ -30,3 +30,21 @@ class VerifyTests(unittest.TestCase):
     def test_incomplete_log(self):
         (self.root/"analysis.jsonl").write_text('{"type":"frame","index":0}\n')
         self.assertEqual(verify_session(self.root)["status"],"INCONSISTENT")
+
+    def test_duplicate_json(self):
+        (self.root/"session.json").write_text('{"format_version":1,"format_version":1}')
+        self.assertEqual(verify_session(self.root)["status"],"INCONSISTENT")
+    def test_evidence_missing_from_analysis(self):
+        (self.root/"analysis.jsonl").write_text('{"type":"frame","index":1}\n{"type":"final_tracks","tracks":[]}\n')
+        r=verify_session(self.root)
+        self.assertIn("evidence frame absent from analysis log",r["errors"])
+    def test_queue_accounting(self):
+        p=self.root/"summary.json";r=json.loads(p.read_text())
+        r["capture"]=dict(enqueued=1,unconsumed=0,read_count=1,queue_drops=0,stop_discards=0,
+                          queue_metrics=dict(capacity=4,high_water=1,put_count=1,get_count=1,remaining=0,
+                                             residence_bucket_counts=[1]+[0]*9))
+        p.write_text(json.dumps(r))
+        self.assertEqual(verify_session(self.root)["status"],"CONSISTENT")
+        r["capture"]["queue_metrics"]["residence_bucket_counts"]=[0]*10
+        p.write_text(json.dumps(r))
+        self.assertIn("capture: queue metrics inconsistent",verify_session(self.root)["errors"])

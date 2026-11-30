@@ -14,11 +14,21 @@ def _regular(path):
         raise ValueError(f"missing or non-regular file: {path.name}")
     return path
 
+def strict_json(data):
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:raise ValueError("duplicate JSON key")
+            result[key]=value
+        return result
+    def invalid_constant(value):raise ValueError("nonfinite JSON constant")
+    return json.loads(data,object_pairs_hook=unique,parse_constant=invalid_constant)
+
 def _json(path):
     with _regular(path).open("rb") as f:
         data=f.read(MAX_JSON+1)
     if len(data)>MAX_JSON: raise ValueError("JSON exceeds verifier limit")
-    value=json.loads(data)
+    value=strict_json(data)
     if not isinstance(value,dict): raise ValueError("expected JSON object")
     return value
 
@@ -27,6 +37,7 @@ def verify_session(directory):
     errors=[]
     checked=events=total_bytes=processed=0
     try:
+        if root.is_symlink() or not root.is_dir():raise ValueError("unsafe session root")
         session=_json(root/"session.json")
         summary=_json(root/"summary.json")
         if session.get("format_version")!=1: raise ValueError("unsupported session format")
@@ -37,7 +48,7 @@ def verify_session(directory):
                 line=f.readline(MAX_JSON+1)
                 if not line: break
                 if len(line)>MAX_JSON: raise ValueError("analysis row too large")
-                row=json.loads(line)
+                row=strict_json(line)
                 if final: raise ValueError("rows after final_tracks")
                 if row["type"]=="frame":
                     index=row["index"]
@@ -51,6 +62,7 @@ def verify_session(directory):
                     raise ValueError("unknown analysis record")
         if not final or processed!=summary["processed_frames"]:
             errors.append("analysis incomplete or frame count mismatch")
+        evidence_indices=set()
         event_root=root/"events"
         if event_root.is_symlink() or not event_root.is_dir():
             raise ValueError("missing or unsafe event directory")
@@ -71,6 +83,8 @@ def verify_session(directory):
                         raise ValueError("unsafe or invalid frame name")
                     if indices and index<=indices[-1]: raise ValueError("non-increasing manifest frame")
                     indices.append(index)
+                    evidence_indices.add(index)
+                    if len(evidence_indices)>1000000:raise ValueError("evidence index verification limit exceeded")
                     expected.add(name)
                     path=_regular(event/name)
                     with path.open("rb") as f:
@@ -82,12 +96,37 @@ def verify_session(directory):
                         errors.append(f"{event.name}/{name}: hash or size mismatch")
                 if {p.name for p in event.iterdir()}!=expected:
                     errors.append(f"{event.name}: extra or missing files")
+                if type(m["trigger_frame"]) is not int or m["trigger_frame"]<0:
+                    raise ValueError("invalid trigger index")
                 if m.get("trigger_saved")!=(m["trigger_frame"] in indices):
                     errors.append(f"{event.name}: trigger presence mismatch")
                 if m.get("pre_frames_saved")!=sum(i<m["trigger_frame"] for i in indices):
                     errors.append(f"{event.name}: pre-roll count mismatch")
             except (OSError,ValueError,TypeError,KeyError,AttributeError) as error:
                 errors.append(f"{event.name}: {error}")
+        # Bounded set of evidence indices; stream the analysis log again rather
+        # than retaining every frame of a potentially long observation.
+        if evidence_indices:
+            with _regular(root/"analysis.jsonl").open("rb") as f:
+                while evidence_indices:
+                    line=f.readline(MAX_JSON+1)
+                    if not line:break
+                    if len(line)>MAX_JSON:raise ValueError("analysis row too large")
+                    row=strict_json(line)
+                    if row["type"]=="frame":evidence_indices.discard(row["index"])
+            if evidence_indices:errors.append("evidence frame absent from analysis log")
+        for key in ("capture","archive"):
+            section=summary.get(key,{})
+            if "queue_metrics" in section:
+                q=section["queue_metrics"]
+                counts=[q[k] for k in ("capacity","high_water","put_count","get_count","remaining")]
+                buckets=q["residence_bucket_counts"]
+                if any(type(v) is not int or v<0 for v in counts) or not 0<=q["remaining"]<=q["high_water"]<=q["capacity"] or q["put_count"]-q["get_count"]!=q["remaining"] or not isinstance(buckets,list) or len(buckets)!=10 or any(type(v) is not int or v<0 for v in buckets) or sum(buckets)!=q["get_count"]:
+                    errors.append(f"{key}: queue metrics inconsistent")
+                if key=="capture" and (q["put_count"]!=section["enqueued"] or q["get_count"]!=processed or q["remaining"]!=section["unconsumed"] or section["read_count"]!=section["enqueued"]+section["queue_drops"]+section["stop_discards"]):
+                    errors.append("capture: frame accounting mismatch")
+                if key=="archive" and (q["put_count"]!=processed+1 or q["get_count"]!=processed+1 or q["remaining"]!=0 or section["submitted_frames"]!=processed or section["written_frames"]!=processed):
+                    errors.append("archive: frame/sentinel accounting mismatch")
         if events!=summary["archive"]["events"] or total_bytes!=summary["archive"]["png_bytes"]:
             errors.append("archive summary count/byte mismatch")
         if summary.get("source_integrity") in {"ENDPOINT_HASH_MISMATCH","FINAL_HASH_UNAVAILABLE"}:

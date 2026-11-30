@@ -22,3 +22,5 @@ calibration or automatic meteor/shower identity is established.
 Do not share observation files inadvertently: site coordinates may be present.
 
 Before launching observation, the desktop archive controls select eager/deferred and ring MiB (1–512). Defaults are unchanged. Deferred stores uncompressed decoded images in RAM; the limit may shorten pre-roll. Optional Resource samples writes resources.json after a successful session; install `.[monitor]` for process RSS. CPU core equivalents are not a GPU measure; no sensor latency or leak certification.
+
+Desktop queue settings: capture 1–32, archive 1–16, PNG workers 1–4 (eager requires 1). Defaults 4/2/1. Larger buffers may increase latency and RSS; do not assume zero frame loss. Session summaries record the selected policy. Verifier checks evidence frame membership and queue accounting where present, not scientific authentication.
