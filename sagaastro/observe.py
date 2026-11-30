@@ -10,7 +10,7 @@ from copy import deepcopy
 from . import __version__
 from .capture import LocalCapture,_cv2
 from .config import defaults,validate,utc_now
-from .detection import TransientDetector
+from .detection import TransientDetector,DETECTOR_ALGORITHM
 from .events import EventRecorder,EvidenceFrame,write_json
 from .pipeline import CaptureWorker
 from .store import Store
@@ -77,7 +77,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         source_sha256_at_start=source_hash,source_integrity_during_run="NOT_ESTABLISHED",
         profile_snapshot=snapshot,applied_profile_fields=["detection.background_threshold",
         "targets.meteors","storage.raw_video","storage.max_mb"],
-        effective_parameters=dict(history=5,min_delta=detector.min_delta,sigma=6,
+        effective_parameters=dict(detector_algorithm=DETECTOR_ALGORITHM,history=5,min_delta=detector.min_delta,sigma=6,
             min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
             reconnect_attempts=reconnect_attempts,archive_queue_capacity=2),
