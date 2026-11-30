@@ -53,3 +53,5 @@ Native tile run 46411357418 Ubuntu 221 discovered, 220 passed, optional HEIF ski
 Native tiled bc20efb run 46411357418 and similarity 05cee79 run 46411508919 completed 26/26 each. Pair/stack desktop window and rotated actual raster regression added; latest CI pending.
 
 Stack cb3cd85 run 46411801700 completed 26/26. GUI 7c3aecd run 46412036737 Ubuntu 227 discovered, 226 passed, one HEIF skip; photo GUI single/pair/stack smoke passed. Labeled photo evaluation added; latest CI pending, actual real imagery not run.
+
+Baseline f2385a3 run 46412356812 checked 25 success, one pending macOS package job; new optional sparse connected-core line stitching added, CI pending.

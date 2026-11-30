@@ -20,7 +20,8 @@ def render(image,points,streaks):
     cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
     return out
 
-def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None,tile_size=None):
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None,tile_size=None,stitch=False):
+    if type(stitch) is not bool or (stitch and tile_size is None):raise ValueError('stitch requires tiled analysis')
     if tile_size is not None and (analysis_max_pixels is not None or any(p is not None for p in (catalog_path,manifest_path,model_path))):
         raise ValueError('tiled analysis is pixel-only and cannot be combined with resize or catalog fitting')
     import cv2
@@ -34,6 +35,11 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
         rows,lines,tiled=extract_tiled(image,tile_size=tile_size,point_delta=point_delta,line_delta=line_delta)
         points=dict(status='TILED_POINT_CANDIDATES',truncated=tiled['truncated'])
         streaks=dict(status='TILED_LINE_CANDIDATES',candidates=lines,truncated=tiled['truncated'])
+        if stitch:
+            from .photo_stitch import stitch_lines
+            lines,diagnostic=stitch_lines(image,tile_size=tile_size,min_delta=line_delta)
+            tiled['stitched_lines']=diagnostic
+            streaks=dict(status=diagnostic['status'],candidates=lines,truncated=diagnostic['truncated'])
     else:
         points=extract_sources(image,min_delta=point_delta)
         rows=[asdict(s) for s in points.pop("sources")]
@@ -85,7 +91,7 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
                 utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
                 point_sources=rows,point_extraction=points,linear_features=streaks,
                 analysis_geometry=geometry,tiled_analysis=tiled,overlay_geometry=overlay_geometry,
-                parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels,tile_size=tile_size),
+                parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels,tile_size=tile_size,stitch=stitch),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
                 astronomy=astronomy,sky_overlay=sky_overlay,wcs_coordinates=wcs_coordinates,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
@@ -128,6 +134,7 @@ def main():
     p.add_argument("--utc");p.add_argument("--black",type=float);p.add_argument("--white",type=float)
     p.add_argument("--analysis-max-pixels",type=int,help="opt-in resize for 8-bit photos; source cap 48 MP")
     p.add_argument("--tile-size",type=int,help="native tiled pixel-only extraction (256–2048)")
+    p.add_argument("--stitch-lines",action="store_true",help="join connected core foreground across tile seams")
     p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
     for name in ("catalog","manifest","model"):p.add_argument("--"+name,type=Path)
@@ -141,7 +148,7 @@ def main():
         from .observe import profile_snapshot
         r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
                         snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None,
-                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels,tile_size=a.tile_size)
+                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels,tile_size=a.tile_size,stitch=a.stitch_lines)
         print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
         return 0
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")

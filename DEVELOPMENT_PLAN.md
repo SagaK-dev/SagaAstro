@@ -74,3 +74,5 @@ Optional bounded triangle-similarity seeds added for rotation/scale; test identi
 Aligned reference-based grayscale mean and coverage stack, source/derived hashes and bounded candidate retention implemented. Next real images, PSF/photometric normalization, robust stacking, seam-crossing line stitching, RAW and video export/PTS.
 
 Photo pair/stack GUI and full-raster caller-labeled feature evaluation added. Collect actual user-authorized photos with complete label review and compare reproducible source-bound reports; do not interpret feature metrics as meteor classification or independent validation.
+
+Native sparse connected-core line stitching opt-in; no gap inference. Next robust stack normalization, actual labeled imagery and video timing/export.
