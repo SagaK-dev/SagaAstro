@@ -19,3 +19,5 @@
 CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job); c8f4d80 run 46368670185 12/12; 7d197cb run 46368876874 12/12. Subsequent changes require their own CI. Latest PR description records checked run IDs.
 
 No real Gaia export or rights clearance.
+
+P0: exact optimized detector and paired measurements; M6 synthetic replay and internal wheel smoke added. Latest CI pending. Full real camera performance remains NOT_RUN.
