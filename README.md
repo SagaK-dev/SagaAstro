@@ -111,3 +111,5 @@ Astronomy FITS photo support: `python -m sagaastro.photo image.fits result --bla
 Optional smartphone HEIC/HEIF pixel-only support: install `.[heif]`. Decoder orientation is unverified, so catalog fitting is disabled for HEIF. No camera RAW support yet.
 
 Large photo opt-in: `python -m sagaastro.photo sky.jpg result --analysis-max-pixels 16000000`. FITS restricted TAN header coordinates and known-landmark photo pair difference (`python -m sagaastro.photo_registration reference.png moving.png landmarks.json result`) are diagnostic only. See PHOTO.md.
+
+Native photo tiles: `python -m sagaastro.photo sky.jpg result --tile-size 1024`. Experimental rotated/scaled pair alignment: add `--auto-method similarity` to `photo_registration --auto`. Aligned grayscale stack: `python -m sagaastro.photo_stack a.png b.png --output stack`. See PHOTO.md for limitations.

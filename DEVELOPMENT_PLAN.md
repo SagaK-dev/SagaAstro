@@ -70,3 +70,5 @@ Restricted TAN FITS header-derived coordinates, withheld landmark similarity reg
 Native tiled extraction opt-in; preserve pixel scale, report local threshold and incomplete boundary handling. Next cross-tile component stitching, independent real imagery and similarity association improvements.
 
 Optional bounded triangle-similarity seeds added for rotation/scale; test identity, ambiguity and search budget. Translation remains default. Next real image assessment and multi-frame stacking.
+
+Aligned reference-based grayscale mean and coverage stack, source/derived hashes and bounded candidate retention implemented. Next real images, PSF/photometric normalization, robust stacking, seam-crossing line stitching, RAW and video export/PTS.

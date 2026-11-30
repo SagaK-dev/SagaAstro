@@ -68,3 +68,5 @@ f6f041f run 46400967518 22/22 (photo dependencies not explicitly installed). ee5
 5662bce run 46408623029 Ubuntu combined 141813368290 214 discovered, 213 passed, optional HEIF skip; WCS known reference and unsupported tests OK. Automatic photo association and ambiguity/tamper regressions added, latest CI pending.
 
 0b4b825 run 46409226200 completed 26/26. Native tiled tests cover core ownership, seam, long-boundary rejection and generated 16.8 MP source; new CI pending.
+
+bc20efb run 46411357418 Ubuntu job 141822812974: 221 discovered, 220 passed, optional HEIF skip; native tile seam/large/boundary tests OK. Triangle similarity and stack regression tests added; new CI pending. No real sky validation.

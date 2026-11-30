@@ -13,7 +13,7 @@ def extract_tiled(image,*,tile_size=1024,halo=128,point_delta=8.,line_delta=12.,
     if not 1<=w*h<=48_000_000:raise ValueError("invalid native raster")
     ntiles=((w+tile_size-1)//tile_size)*((h+tile_size-1)//tile_size)
     if ntiles>1024:raise ValueError("tile count exceeds limit")
-    points=[];lines=[];tiles=[];boundary_rejected=0
+    points=[];lines=[];tiles=[];boundary_rejected=0;global_truncated=False
     for y in range(0,h,tile_size):
         for x in range(0,w,tile_size):
             x1=min(w,x+tile_size);y1=min(h,y+tile_size)
@@ -38,11 +38,17 @@ def extract_tiled(image,*,tile_size=1024,halo=128,point_delta=8.,line_delta=12.,
                 if not (x<=cx<x1 and y<=cy<y1):continue
                 q=dict(q,center_xy=[cx,cy],axis_endpoints_xy=[[u+l,v+t] for u,v in q["axis_endpoints_xy"]])
                 lines.append(q);tile["accepted_lines"]+=1
+            # Bound retained rows across tiles; retain the global top K by
+            # the same deterministic ordering used in the final report.
+            if len(points)>max_results or len(lines)>max_results:global_truncated=True
+            points.sort(key=lambda q:(-q['flux_adu'],q['y'],q['x']))
+            lines.sort(key=lambda q:(-q['length_px'],*q['center_xy']))
+            del points[max_results:];del lines[max_results:]
             tiles.append(tile)
     points.sort(key=lambda q:(-q["flux_adu"],q["y"],q["x"]))
     lines.sort(key=lambda q:(-q["length_px"],*q["center_xy"]))
     unresolved=sum(t["point_status"]!="POINT_SOURCE_CANDIDATES" or t["line_status"]!="LINEAR_FEATURE_CANDIDATES" for t in tiles)
-    truncated=any(t["point_truncated"] or t["line_truncated"] for t in tiles) or len(points)>max_results or len(lines)>max_results
+    truncated=global_truncated or any(t["point_truncated"] or t["line_truncated"] for t in tiles)
     return points[:max_results],lines[:max_results],dict(method="OVERLAPPING_NATIVE_TILES_LOCAL_THRESHOLDS",
         tiles=tiles,tile_size=tile_size,halo=halo,unresolved_tiles=unresolved,
         boundary_line_rejections=boundary_rejected,truncated=truncated,
