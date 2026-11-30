@@ -51,3 +51,5 @@ Baseline 0b4b825 run 46409226200 completed 26/26. Native tiled photo extraction 
 Native tile run 46411357418 Ubuntu 221 discovered, 220 passed, optional HEIF skipped; native 16.8 MP and seam tests passed. Similarity association and aligned grayscale stack added; latest CI pending.
 
 Native tiled bc20efb run 46411357418 and similarity 05cee79 run 46411508919 completed 26/26 each. Pair/stack desktop window and rotated actual raster regression added; latest CI pending.
+
+Stack cb3cd85 run 46411801700 completed 26/26. GUI 7c3aecd run 46412036737 Ubuntu 227 discovered, 226 passed, one HEIF skip; photo GUI single/pair/stack smoke passed. Labeled photo evaluation added; latest CI pending, actual real imagery not run.

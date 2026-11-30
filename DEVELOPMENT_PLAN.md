@@ -72,3 +72,5 @@ Native tiled extraction opt-in; preserve pixel scale, report local threshold and
 Optional bounded triangle-similarity seeds added for rotation/scale; test identity, ambiguity and search budget. Translation remains default. Next real image assessment and multi-frame stacking.
 
 Aligned reference-based grayscale mean and coverage stack, source/derived hashes and bounded candidate retention implemented. Next real images, PSF/photometric normalization, robust stacking, seam-crossing line stitching, RAW and video export/PTS.
+
+Photo pair/stack GUI and full-raster caller-labeled feature evaluation added. Collect actual user-authorized photos with complete label review and compare reproducible source-bound reports; do not interpret feature metrics as meteor classification or independent validation.
