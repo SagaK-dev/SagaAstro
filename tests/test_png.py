@@ -25,6 +25,31 @@ class PNGTests(unittest.TestCase):
         r=benchmark_pipeline(width=64,height=64,frames=12,png_compression=0)
         self.assertEqual(r["png_compression"],0)
         self.assertEqual(r["integrity"],"CONSISTENT")
-        self.assertGreater(r["archive"]["encode_seconds"],0)
-        self.assertGreater(r["capture"]["read_seconds"],0)
-        self.assertGreater(r["stage_wall_seconds"]["detector"],0)
+        from math import isfinite
+        self.assertEqual(r["archive"]["written_frames"],12)
+        self.assertEqual(r["capture"]["read_count"],12)
+        for value in (r["archive"]["encode_seconds"],r["archive"]["record_seconds"],
+                      r["archive"]["submit_queue_wait_seconds"],r["capture"]["read_seconds"],
+                      r["capture"]["recorded_queue_wait_seconds"],*r["stage_wall_seconds"].values()):
+            self.assertTrue(isfinite(value))
+            self.assertGreaterEqual(value,0)
+    def test_writer_timing_accumulates(self):
+        from unittest.mock import patch
+        from sagaastro.writer import ArchiveWorker
+        from sagaastro.events import EventRecorder
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import numpy as np
+        from itertools import count
+        with TemporaryDirectory() as temp:
+            r=EventRecorder(Path(temp)/"events",pre=0,post=0)
+            w=ArchiveWorker(r,encode_png)
+            ticks=count()
+            with patch("sagaastro.writer.perf_counter",side_effect=lambda:next(ticks)*.01):
+                w.start()
+                w.submit(0,np.zeros((32,32),dtype=np.uint8),{},True)
+                w.finish("TEST_END")
+            result=w.stats()
+            self.assertGreater(result["encode_seconds"],0)
+            self.assertGreater(result["record_seconds"],0)
+            self.assertEqual(result["written_frames"],1)

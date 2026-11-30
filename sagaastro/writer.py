@@ -1,7 +1,7 @@
 """Bounded asynchronous PNG archive, with explicit backpressure and failure."""
 from queue import Queue, Full
 from threading import Thread, Event
-from time import monotonic
+from time import monotonic,perf_counter
 from .events import EvidenceFrame
 
 class ArchiveWorker:
@@ -31,12 +31,12 @@ class ArchiveWorker:
                     self.recorder.finish(item[1])
                     break
                 _,index,image,metadata,trigger,gap=item
-                start=monotonic()
+                start=perf_counter()
                 png=self.encoder(image)
-                self.encode_seconds+=monotonic()-start
-                start=monotonic()
+                self.encode_seconds+=perf_counter()-start
+                start=perf_counter()
                 self.recorder.accept(EvidenceFrame(index,png,metadata),trigger,discontinuity=gap)
-                self.record_seconds+=monotonic()-start
+                self.record_seconds+=perf_counter()-start
                 self.written+=1
         except Exception as error:
             self.error=error
@@ -63,9 +63,9 @@ class ArchiveWorker:
             raise ValueError("archive frame exceeds byte limit")
         # Ownership copy; producer and preview cannot mutate archived input.
         item=("frame",index,image.copy(),dict(metadata),trigger,discontinuity)
-        start=monotonic()
+        start=perf_counter()
         self._put(item)
-        self.submit_wait_seconds+=monotonic()-start
+        self.submit_wait_seconds+=perf_counter()-start
         self.submitted+=1
 
     def finish(self,reason):

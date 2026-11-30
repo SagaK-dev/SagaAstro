@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 from dataclasses import asdict
-from time import monotonic
+from time import monotonic,perf_counter
 from copy import deepcopy
 
 from . import __version__
@@ -95,12 +95,12 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                     shape=tuple(frame.image.shape)
                     gap=previous is not None and (frame.index!=previous+1 or shape!=previous_shape or frame.generation!=previous_generation)
                     if gap: detector.history.clear()
-                    t=monotonic()
+                    t=perf_counter()
                     detection=detector.process(frame.image)
-                    detector_seconds+=monotonic()-t
-                    t=monotonic()
+                    detector_seconds+=perf_counter()-t
+                    t=perf_counter()
                     linking=tracker.step(frame.index,detection.blobs,discontinuity=gap)
-                    tracking_seconds+=monotonic()-t
+                    tracking_seconds+=perf_counter()-t
                     quality=timing.sample(frame)
                     row=dict(type="frame",index=frame.index,arrival_utc=frame.arrival_utc,
                              arrival_monotonic_ns=frame.arrival_monotonic_ns,
@@ -108,9 +108,9 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                              timing_status=frame.timing_status,discontinuity=gap,
                              generation=frame.generation,time_quality=quality,image_shape=list(shape),
                              detection=asdict(detection),tracking=linking)
-                    t=monotonic()
+                    t=perf_counter()
                     log.write(json.dumps(row,allow_nan=False)+"\n")
-                    log_seconds+=monotonic()-t
+                    log_seconds+=perf_counter()-t
                     archive.submit(frame.index,frame.image,
                         dict(arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
                              timing_status=frame.timing_status,generation=frame.generation,time_quality=quality),

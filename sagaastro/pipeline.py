@@ -2,7 +2,7 @@
 from queue import Queue, Empty, Full
 from threading import Thread, Event
 from dataclasses import replace
-from time import monotonic
+from time import monotonic,perf_counter
 
 class CaptureWorker:
     def __init__(self, factory, *, capacity=4, live=False, timeout=5,
@@ -33,9 +33,9 @@ class CaptureWorker:
                 try:
                     with self.factory() as source:
                         while not self.stop.is_set():
-                            start=monotonic()
+                            start=perf_counter()
                             frame=source.read()
-                            self.read_seconds+=monotonic()-start
+                            self.read_seconds+=perf_counter()-start
                             if frame is None:
                                 self.reason="EOF_OR_DECODE_FAILURE"
                                 return
@@ -54,7 +54,7 @@ class CaptureWorker:
                                 except Full:
                                     self.dropped+=1
                             else:
-                                start=monotonic()
+                                start=perf_counter()
                                 while not self.stop.is_set():
                                     try:
                                         self.queue.put(frame,timeout=.05)
@@ -62,7 +62,7 @@ class CaptureWorker:
                                         break
                                     except Full: pass
                                 else: self.stop_discards+=1
-                                self.recorded_queue_wait_seconds+=monotonic()-start
+                                self.recorded_queue_wait_seconds+=perf_counter()-start
                     break
                 except OSError:
                     if not self.live or self.reconnects>=self.reconnect_attempts:
