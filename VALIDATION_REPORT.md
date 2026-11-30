@@ -102,3 +102,5 @@ Extended generated VFR fixture to check FFV1 output relative timestamps with ffp
 Named sky synthetic integration now checks fitted model, catalog names/chords, two offline solar predictions, named overlay tamper detection and virtual-display photo GUI. New CI pending. No real observation accuracy claim.
 
 46424661165 Ubuntu astronomy 141868419106 249 discovered/247 passed/2 optional skips; named prediction separation and catalog binding tests passed. Added name search/count/truncation/hash regression; latest CI pending.
+
+46424948420 Ubuntu 141869403362 250 discovered/248 passed/2 optional skips; integrated synthetic named photo and star/planet conflict tests passed. Named sky GUI 141869402062 NAMED_SKY_GUI_SMOKE_PASS. Added constellation group label and catalog browser worker test; latest CI pending.

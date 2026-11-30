@@ -48,3 +48,16 @@ class DisplayTests(unittest.TestCase):
         self.assertEqual(r["solar_system_conflicted_star_matches"],1)
         self.assertIsNone(r["stars"][0]["association_candidate"])
         self.assertEqual(r["solar_system_association"],"NOT_ATTEMPTED")
+
+    @unittest.skipUnless(find_spec("cv2"),"OpenCV absent")
+    def test_constellation_text_and_prediction_status(self):
+        import numpy as np
+        from sagaastro.sky_labels import render_named
+        display=dict(stars=[],solar_system=[],detected_points=[],
+            constellation_segments=[dict(name="Fixture",pixel_endpoints=[[30,90],[120,90]]),
+                dict(name="Fixture",pixel_endpoints=[[30,90],[60,120]]),
+                dict(name="星座",pixel_endpoints=[[30,130],[100,130]])])
+        out,r=render_named(np.zeros((200,300),np.uint8),display)
+        self.assertEqual(r["constellation_labels_drawn"],1)
+        self.assertEqual(r["labels_drawn"],1)
+        self.assertTrue(np.any(out[70:90,80:160]))

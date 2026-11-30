@@ -41,6 +41,15 @@ def main():
             assert r["astronomy"]["named_predictions"]["stars"][0]["name"]=="Fixture A"
             assert r["astronomy"]["named_predictions"]["model_basis"]=="FITTED_MODEL_NOT_CALIBRATED"
             win.destroy()
+            from sagaastro.catalog_gui import CatalogWindow
+            browser=CatalogWindow(root)
+            for var,name in ((browser.catalog,"stars.csv"),(browser.manifest,"manifest.json"),(browser.labels,"labels.json")):var.set(str(p/name))
+            browser.query.set("fixture");browser.start();deadline=time.monotonic()+15
+            while browser.pending and time.monotonic()<deadline:root.update();time.sleep(.03)
+            assert not browser.pending and "9 catalog rows; 2 named" in browser.status.get(),browser.status.get()
+            assert len(browser.table.get_children())==2
+            browser.destroy()
+            print("CATALOG_GUI_SMOKE_PASS")
         finally:root.destroy()
     print("NAMED_SKY_GUI_SMOKE_PASS")
 if __name__=="__main__":main()

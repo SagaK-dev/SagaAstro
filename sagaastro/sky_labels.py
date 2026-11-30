@@ -78,6 +78,7 @@ def display_predictions(camera,orientation,report,stars,bodies,labels,width,heig
     for s in stellar:
         m=candidates.get(s["id"])
         s["association_candidate"]=dict(source_index=m["source_index"],residual_px=m["residual_px"],status="ASSOCIATION_CANDIDATE") if m else None
+        s["association_status"]="ASSOCIATION_CANDIDATE" if m else "NO_UNIQUE_ASSOCIATION_NOT_A_NONDETECTION" if s["pixel_xy"] is not None else "NOT_ATTEMPTED"
     by_id={s["id"]:s for s in stellar}
     segments=[]
     for edge in labels["segments"] if labels else []:
@@ -105,7 +106,16 @@ def render_named(image,display):
             cv2.line(out,*map(xy,e["pixel_endpoints"]),(170,170,170),1)
     for p in display["detected_points"]:
         cv2.drawMarker(out,xy((p["x"],p["y"])),(0,255,255),cv2.MARKER_CROSS,7,1)
-    occupied=[];drawn=0
+    occupied=[];drawn=0;constellation_drawn=0
+    def draw_label(text,x,y,color):
+        nonlocal drawn
+        if drawn>=120:return False
+        (tw,th),baseline=cv2.getTextSize(text,cv2.FONT_HERSHEY_SIMPLEX,.35,1)
+        left=x+8;top=y-th-3;right=left+tw;bottom=y+baseline
+        if top<32 or right>=w or bottom>=h or any(left<r and right>l and top<b and bottom>t for l,t,r,b in occupied):return False
+        cv2.putText(out,text,(left,y-3),cv2.FONT_HERSHEY_SIMPLEX,.35,color,1,cv2.LINE_AA)
+        occupied.append((left,top,right,bottom));drawn+=1
+        return True
     # Bound label drawing; all predictions remain in report.
     for s in display["solar_system"]+display["stars"]:
         if s["pixel_xy"] is None:continue
@@ -117,12 +127,19 @@ def render_named(image,display):
             cv2.line(out,(x,y),xy((point["x"],point["y"])),(0,180,0),1)
         name=s["name"] if s["name"].isascii() else s["id"] if s["id"].isascii() else "ID"
         text=("?" if s.get("association_candidate") else "P:")+name[:32]
-        if drawn>=120:continue
-        (tw,th),baseline=cv2.getTextSize(text,cv2.FONT_HERSHEY_SIMPLEX,.35,1)
-        left=x+8;top=y-th-3;right=left+tw;bottom=y+baseline
-        if top<32 or right>=w or bottom>=h or any(left<r and right>l and top<b and bottom>t for l,t,r,b in occupied):continue
-        cv2.putText(out,text,(left,y-3),cv2.FONT_HERSHEY_SIMPLEX,.35,color,1,cv2.LINE_AA)
-        occupied.append((left,top,right,bottom));drawn+=1
+        draw_label(text,x,y,color)
+    # One text anchor per caller-defined group, on its longest visible chord;
+    # never imply a constellation boundary or an official center.
+    from math import hypot
+    groups={}
+    for e in display["constellation_segments"]:
+        if e["pixel_endpoints"] is None:continue
+        a,b=e["pixel_endpoints"];length=hypot(a[0]-b[0],a[1]-b[1])
+        if e["name"] not in groups or length>groups[e["name"]][0]:groups[e["name"]]=(length,a,b)
+    for name,(_,a,b) in sorted(groups.items()):
+        if not name.isascii():continue
+        x,y=xy(((a[0]+b[0])/2,(a[1]+b[1])/2))
+        if draw_label("C:"+name[:30],x,y,(170,170,170)):constellation_drawn+=1
     cv2.putText(out,"P: PREDICTED / CROSS: DETECTED / ?: CANDIDATE",(4,13),cv2.FONT_HERSHEY_SIMPLEX,.32,(255,255,255),1)
     cv2.putText(out,"NOT CALIBRATED",(4,27),cv2.FONT_HERSHEY_SIMPLEX,.4,(0,200,255),1)
-    return out,dict(labels_drawn=drawn,label_limit=120,unicode_names="JSON_ONLY",collision_policy="OMIT_OVERLAPPING_LABELS")
+    return out,dict(labels_drawn=drawn,constellation_labels_drawn=constellation_drawn,label_limit=120,unicode_names="JSON_ONLY",collision_policy="OMIT_OVERLAPPING_LABELS")
