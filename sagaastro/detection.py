@@ -11,6 +11,7 @@ class Blob:
     length_px: float
     linearity: float | None
     peak_difference: float
+    axis_endpoints_xy: tuple | None = None
 
 @dataclass(frozen=True)
 class Detection:
@@ -71,16 +72,21 @@ class TransientDetector:
             ys, xs = np.nonzero(local)
             points = np.column_stack((xs,ys)).astype(float)
             centered = points-points.mean(axis=0)
+            endpoints = None
             if area > 1:
                 _, singular, axes = np.linalg.svd(centered, full_matrices=False)
                 total = float(np.sum(singular**2))
                 linearity = float(singular[0]**2/total) if total else None
                 projected = centered @ axes[0]
                 length = float(projected.max()-projected.min())
+                if linearity is not None and linearity >= .8 and length > 0:
+                    center=points.mean(axis=0)+np.array([left,top])
+                    ends=[tuple(map(float,center+v*axes[0])) for v in (projected.min(),projected.max())]
+                    endpoints=tuple(sorted(ends))
             else:
                 linearity, length = None, 0.0
             x,y = map(float,centroids[label])
             peak = float(difference[top:top+height,left:left+width][local].max())
-            blobs.append(Blob(x,y,area,length,linearity,peak))
+            blobs.append(Blob(x,y,area,length,linearity,peak,endpoints))
         return Detection("PIXEL_CANDIDATES" if blobs else "NO_THRESHOLD_COMPONENT",
                          tuple(blobs), threshold, fraction)

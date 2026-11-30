@@ -31,7 +31,7 @@ def analyze_track(directory,track_id,model):
     if type(gen) is not int or gen<0 or not isinstance(shape,list) or len(shape) not in (2,3) or any(type(v) is not int or v<1 for v in shape):
         raise ValueError("invalid generation or image shape")
     camera=DistortedCamera(**model["camera"]);orientation=Orientation(**model["orientation"])
-    directions=[];frames=[];media=[];features=[];closures=[]
+    directions=[];frames=[];media=[];features=[];closures=[];centroids=[]
     digest=sha256()
     with _regular(root/"analysis.jsonl").open("rb") as handle:
         while True:
@@ -59,9 +59,10 @@ def analyze_track(directory,track_id,model):
             if ray is None: raise ValueError("track outside projection model")
             directions.append(orientation.camera_to_enu(ray))
             frames.append(row["index"])
+            centroids.append((b["x"],b["y"]))
             media.append(row.get("media_position_ms"))
             features.append(dict(frame=row["index"],length_px=b["length_px"],linearity=b["linearity"],
-                                 peak_difference=b["peak_difference"]))
+                                 peak_difference=b["peak_difference"],axis_endpoints_xy=b.get("axis_endpoints_xy")))
             if len(frames)>10000: raise ValueError("track size limit")
     if len(closures)!=1 or closures[0]["observations"]!=len(frames):
         raise ValueError("track closure/count mismatch")
@@ -95,7 +96,10 @@ def analyze_track(directory,track_id,model):
         if geometry is not None:
             matches.append(dict(id=r["id"],**radiant_geometry(geometry,r["azimuth_deg"],r["altitude_deg"])))
     candidates=[m["id"] for m in matches if m["status"]=="GEOMETRIC_CANDIDATE"]
+    from .track_features import summarize_features
+    descriptive=summarize_features(frames,centroids,features)
     return dict(format_version=1,track_id=track_id,frames=frames,closure=closures[0]["closure"],
+                descriptive_features=descriptive,endpoint_order="UNORDERED_PCA_AXIS_NOT_TEMPORAL",
                 features=features,geometry=geometry,unresolved_reason=reason,timing=timing,
                 apparent_radiant_comparisons=matches,geometric_candidate_ids=candidates,
                 radiant_association_status=("MULTIPLE_GEOMETRIC_CANDIDATES" if len(candidates)>1 else
