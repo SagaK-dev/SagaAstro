@@ -266,6 +266,7 @@ def run(db_path):
     start_frame=tk.StringVar(value="0")
     end_frame=tk.StringVar(value="")
     video_preview=tk.BooleanVar(value=False)
+    video_decoder=tk.StringVar(value="opencv")
     progress_value=tk.DoubleVar(value=0)
     def stop_active():
         if child is None or child.poll() is not None:return
@@ -313,6 +314,8 @@ def run(db_path):
         if not find_spec("cv2") or not find_spec("numpy"):
             messagebox.showerror("Dependencies","Install requirements-video.txt first.",parent=root)
             return
+        if not camera and video_decoder.get()=="pyav" and not find_spec("av"):
+            messagebox.showerror("Dependencies","Install sagaastro[pts] for PyAV decoding.",parent=root);return
         if camera:
             source=simpledialog.askinteger("Camera","Local camera index (0–63)",minvalue=0,maxvalue=63,parent=root)
             if source is None: return
@@ -339,7 +342,7 @@ def run(db_path):
                 archive_policy=archive_policy.get(),ring_mb=int(ring_mb.get()),resource_monitor=monitor_resources.get(),
                 capture_queue=int(capture_queue.get()),archive_queue=int(archive_queue.get()),encode_workers=int(encode_workers.get()),start_frame=0 if camera else int(start_frame.get()),
                 end_frame=None if camera or not end_frame.get().strip() else int(end_frame.get()),
-                preview=camera or video_preview.get(),progress=True)
+                preview=camera or video_preview.get(),progress=True,decoder="opencv" if camera else video_decoder.get())
             child=subprocess.Popen(command,shell=False)
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
@@ -354,7 +357,8 @@ def run(db_path):
             return
         from .photo_gui import PhotoWindow
         from .photo_series_gui import PhotoSeriesWindow
-        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow)) and w.pending for w in root.winfo_children()):
+        from .video_export_gui import VideoExportWindow
+        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow)) and w.pending for w in root.winfo_children()):
             messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -411,6 +415,11 @@ def run(db_path):
     ttk.Label(video_options,text="End (exclusive, blank=all)").pack(side="left")
     ttk.Entry(video_options,textvariable=end_frame,width=8).pack(side="left",padx=4)
     ttk.Checkbutton(video_options,text="Video preview",variable=video_preview).pack(side="left",padx=4)
+    video_tools=ttk.Frame(root);video_tools.pack(pady=4)
+    ttk.Label(video_tools,text="Recorded decoder:").pack(side="left")
+    ttk.Combobox(video_tools,textvariable=video_decoder,values=("opencv","pyav"),state="readonly",width=10).pack(side="left",padx=4)
+    from .video_export_gui import VideoExportWindow
+    ttk.Button(video_tools,text="Export annotated video",command=lambda:VideoExportWindow(root)).pack(side="left",padx=4)
     progress_bar=ttk.Progressbar(root,variable=progress_value,maximum=100,mode="determinate")
     progress_bar.pack(fill="x",padx=12,pady=4)
     stop_button=ttk.Button(root,text="Stop observation",command=stop_active,state="disabled")

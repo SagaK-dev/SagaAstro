@@ -61,3 +61,10 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(cmd[cmd.index("--start-frame")+1],"5")
             self.assertEqual(cmd[cmd.index("--end-frame")+1],"20")
             with self.assertRaises(ValueError):observation_command(0,root/"session",db,str(uuid4()),1,start_frame=1)
+
+    def test_pts_decoder_argv(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);source=root/"video.mp4";source.touch();db=root/"db";db.touch()
+            cmd=observation_command(source,root/"session",db,str(uuid4()),1,decoder="pyav",preview=False)
+            self.assertEqual(cmd[cmd.index("--decoder")+1],"pyav")
+            with self.assertRaises(ValueError):observation_command(0,root/"session",db,str(uuid4()),1,decoder="pyav")

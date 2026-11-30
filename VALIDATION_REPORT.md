@@ -94,3 +94,5 @@ Added annotated recorded range export test, decoded output count and source/log 
 46416140156 completed 27/27. Added exact rational PTS tests, generated VFR H264/ffprobe comparison, reanalysis and tamper verification; new CI pending.
 
 Extended generated VFR fixture to check FFV1 output relative timestamps with ffprobe and verify both CFR and VFR exports. CI pending.
+
+46418943116 28/28, Ubuntu astronomy job 141848779199 246 discovered/244 passed/2 optional skips; PTS job 141848779186 VFR_PTS_SMOKE_PASS. 46419226897 PTS job 141849760411 passed input/FFV1 output PTS checks against ffprobe, same decoder CFR. Added virtual-display VFR export and evidence metadata tamper checks; new CI pending.

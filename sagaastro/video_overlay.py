@@ -155,7 +155,9 @@ def verify_export(directory,source,session):
         if report.get("event") is not None:
             from .video_report import event_index
             matches=[e for e in event_index(session)["events"] if e["event_id"]==report["event"]["event_id"]]
-            if matches!=[report["event"]] or start!=matches[0]["first_saved_source_frame"] or end!=matches[0]["last_saved_source_frame"]+1:
+            recorded_event=dict(report["event"])
+            if "trigger_presentation_timestamp" not in recorded_event:recorded_event["trigger_presentation_timestamp"]=None
+            if matches!=[recorded_event] or start!=matches[0]["first_saved_source_frame"] or end!=matches[0]["last_saved_source_frame"]+1:
                 raise ValueError("event range mismatch")
         selected=(r for r in rows(session/"analysis.jsonl") if start<=r["source_frame_index"]<end)
         with _regular(root/"frames.jsonl").open("rb") as f:

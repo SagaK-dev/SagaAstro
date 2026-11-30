@@ -97,7 +97,7 @@ def verify_session(directory):
                       "EOF_OR_DECODE_FAILURE_UNRESOLVED")
             if rr["status"]!=expected or (requested is not None and processed>requested):
                 errors.append("recorded range completion mismatch")
-        evidence_indices=set()
+        evidence_indices=set();evidence_pts={}
         event_root=root/"events"
         if event_root.is_symlink() or not event_root.is_dir():
             raise ValueError("missing or unsafe event directory")
@@ -121,6 +121,14 @@ def verify_session(directory):
                         raise ValueError('recorded evidence source index mismatch')
                     indices.append(index)
                     evidence_indices.add(index)
+                    if pts is not None:
+                        from .video_pts import exact_time
+                        meta=row['metadata'];stamp=meta['presentation_timestamp']
+                        exact_time(stamp)
+                        if meta['media_position_ms']!=milliseconds(stamp) or meta['timing_status']!=('DECODED_PTS_NOT_EXPOSURE' if stamp is not None else 'PTS_MISSING'):
+                            raise ValueError('evidence PTS metadata mismatch')
+                        if index in evidence_pts and evidence_pts[index]!=stamp:raise ValueError('conflicting evidence PTS')
+                        evidence_pts[index]=stamp
                     if len(evidence_indices)>1000000:raise ValueError("evidence index verification limit exceeded")
                     expected.add(name)
                     path=_regular(event/name)
@@ -150,7 +158,10 @@ def verify_session(directory):
                     if not line:break
                     if len(line)>MAX_JSON:raise ValueError("analysis row too large")
                     row=strict_json(line)
-                    if row["type"]=="frame":evidence_indices.discard(row["index"])
+                    if row["type"]=="frame":
+                        if row["index"] in evidence_pts and row.get("presentation_timestamp")!=evidence_pts[row["index"]]:
+                            errors.append("evidence PTS differs from analysis")
+                        evidence_indices.discard(row["index"])
             if evidence_indices:errors.append("evidence frame absent from analysis log")
         for key in ("capture","archive"):
             section=summary.get(key,{})

@@ -92,3 +92,5 @@ Event-specific annotated export and source/log/output mapping verifier implement
 Opt-in PyAV single-stream PTS capture, exact timestamps and interval diagnostics, reanalysis/batch propagation. Next same-decoder export and verified variable-timing output; real hardware/exposure time remains unverified.
 
 Restricted exact millisecond grid VFR export, re-decode timestamps and mapping verification; next arbitrary rational grids, GUI, real inputs and timing/geometry acceptance.
+
+Desktop decoder selection and annotated export window, PTS evidence cross-binding, legacy CFR verification compatibility. Next named celestial object overlays, real-sky validation, HDR/rotation and physical timing, wider VFR grids and installers.

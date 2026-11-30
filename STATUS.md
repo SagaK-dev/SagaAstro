@@ -73,3 +73,5 @@ RAW e95169f 46415099367 and radiant 1c75198 46415486079 completed 27/27 each. Vi
 2b8e6c3 run 46416140156 completed 27/27. Optional PyAV PTS decoder and rational interval verification implemented, dedicated VFR CI pending.
 
 Added same-decoder CFR output, event trigger rational PTS and restricted exact 1 ms grid VFR FFV1 Matroska export/verification; new CI pending. No arbitrary time base or final duration preservation.
+
+2ed3444 run 46418943116 completed 28/28; generated VFR input exact PTS passed. cf9ae56 run 46419226897 dedicated PTS smoke success including VFR output. Added decoder selection and annotated export GUI, PTS evidence consistency and compatibility guard; latest CI pending.

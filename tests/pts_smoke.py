@@ -39,6 +39,36 @@ def main():
             expected_seconds=[str(t) for t in expected[2:11]],actual_seconds=[str(t) for t in actual],
             status="PASS",vfr_output_seconds=[str(t) for t in outpts],vfr_output_count=len(outpts),presentation_timing=result["recorded_range"]["presentation_timing"],
             exposure_time="NOT_ESTABLISHED"))
+        # Run actual export GUI against the recorded PTS session on Xvfb.
+        import tkinter as tk,time
+        from sagaastro.video_export_gui import VideoExportWindow
+        window=tk.Tk();window.withdraw()
+        try:
+            dialog=VideoExportWindow(window);dialog.source.set(str(video));dialog.session.set(str(s));dialog.output.set(str(root));dialog.mode.set("VFR MKV")
+            dialog.start_frame.set("3");dialog.end_frame.set("10");dialog.start();deadline=time.monotonic()+30
+            while dialog.pending and time.monotonic()<deadline:window.update();time.sleep(.03)
+            assert not dialog.pending and "CONSISTENT" in dialog.status.get(),dialog.status.get()
+            dialog.destroy()
+        finally:window.destroy()
+        print("VFR_GUI_EXPORT_SMOKE_PASS")
+        # Dedicated source with a deterministic transient ensures evidence PTS exists.
+        import cv2,numpy as np
+        fixture=root/"event.avi";writer=cv2.VideoWriter(str(fixture),cv2.VideoWriter_fourcc(*"MJPG"),10,(64,64))
+        assert writer.isOpened()
+        try:
+            for i in range(15):
+                img=np.zeros((64,64,3),np.uint8)
+                if i==8:img[20:23,10:30]=230
+                writer.write(img)
+        finally:writer.release()
+        event_session=root/"event-session";observe(fixture,event_session,decoder="pyav",pre=2,post=2,archive_policy="deferred")
+        assert verify_session(event_session)["status"]=="CONSISTENT"
+        manifests=list((event_session/"events").glob("*/manifest.json"));assert len(manifests)==1
+        mf=manifests[0];obj=json.loads(mf.read_text());meta=obj["frames"][0]["metadata"]
+        meta["presentation_timestamp"]["pts"]+=1
+        from sagaastro.video_pts import milliseconds
+        meta["media_position_ms"]=milliseconds(meta["presentation_timestamp"])
+        mf.write_text(json.dumps(obj));assert verify_session(event_session)["status"]=="INCONSISTENT"
         rows[0]["presentation_timestamp"]["pts"]+=1
         (s/"analysis.jsonl").write_text("\n".join(json.dumps(r) for r in rows)+"\n")
         assert verify_session(s)["status"]=="INCONSISTENT"
