@@ -60,7 +60,7 @@ def context_status(report,snapshot,*,camera_generation=None,source_sha256=None):
     return dict(status="CONTEXT_MISMATCH" if mismatch else "CONTEXT_MATCH_DIAGNOSTIC_ONLY",
                 differences=mismatch,calibration_state="NOT_ESTABLISHED")
 
-def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,gate_px=5,overlay=None):
+def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,gate_px=5,overlay=None,gaia=False,allow_prediction=False,max_prediction_days=90):
     import cv2,numpy as np
     def bounded(path,n):
         with Path(path).open("rb") as f: data=f.read(n+1)
@@ -78,7 +78,13 @@ def run(image_path,output,catalog_path,manifest_path,model_path,utc,snapshot,*,g
     site=snapshot["config"]["site"]
     if any(site[k] is None for k in ("latitude_deg","longitude_deg","elevation_m")):
         raise ValueError("explicit site latitude, longitude and elevation required")
-    predictions=predict(load_catalog(catalog_path,manifest_path),utc,site["latitude_deg"],site["longitude_deg"],site["elevation_m"])
+    if gaia:
+        from .gaia import load_gaia
+        catalog=load_gaia(catalog_path,manifest_path)
+    else:
+        catalog=load_catalog(catalog_path,manifest_path)
+    predictions=predict(catalog,utc,site["latitude_deg"],site["longitude_deg"],site["elevation_m"],
+                        allow_prediction=allow_prediction,max_prediction_days=max_prediction_days)
     report=diagnose(image,camera,orientation,predictions["stars"],gate_px=gate_px)
     report.update(format_version=1,camera=asdict(camera),prior_orientation=asdict(orientation),
         prediction_provenance={k:v for k,v in predictions.items() if k!="stars"},
@@ -105,10 +111,13 @@ def main():
     p.add_argument("--revision",type=int)
     p.add_argument("--overlay",type=Path,help="optional new annotated PNG (not calibrated)")
     p.add_argument("--gate-px",type=float,default=5)
+    p.add_argument("--gaia-dr3",action="store_true")
+    p.add_argument("--allow-iers-prediction",action="store_true")
+    p.add_argument("--max-prediction-days",type=int,default=90)
     a=p.parse_args()
     try:
         r=run(a.image,a.output,a.catalog,a.manifest,a.model,a.utc,
-              profile_snapshot(a.db,a.profile,a.revision),gate_px=a.gate_px,overlay=a.overlay)
+              profile_snapshot(a.db,a.profile,a.revision),gate_px=a.gate_px,overlay=a.overlay,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,max_prediction_days=a.max_prediction_days)
         print(r["diagnostic"])
         return 0 if r["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS" else 1
     except (ValueError,TypeError,KeyError,OSError,ImportError) as e:

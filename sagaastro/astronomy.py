@@ -105,20 +105,20 @@ def icrs_to_horizontal(ra_deg,dec_deg,utc,latitude_deg,longitude_deg,height_m,*,
     ra=_number(ra_deg,0,360,"RA")%360
     dec=_number(dec_deg,-90,90,"declination")
     site=_site(latitude_deg,longitude_deg,height_m)
-    with _offline(utc) as (t,meta):
+    with _offline(utc,allow_prediction=allow_prediction,max_prediction_days=max_prediction_days) as (t,meta):
         frame=AltAz(obstime=t,location=site,pressure=0*u.hPa)
         c=SkyCoord(ra=ra*u.deg,dec=dec*u.deg,frame="icrs").transform_to(frame)
         return dict(azimuth_deg=float(c.az.degree),altitude_deg=float(c.alt.degree),
                     frame="ALTAZ_GEOMETRIC_NO_REFRACTION",classification="PREDICTED",
                     input_frame="ICRS_DIRECTION_NO_DISTANCE_OR_PROPER_MOTION",**meta)
 
-def horizontal_to_icrs(az_deg,alt_deg,utc,latitude_deg,longitude_deg,height_m):
+def horizontal_to_icrs(az_deg,alt_deg,utc,latitude_deg,longitude_deg,height_m,*,allow_prediction=False,max_prediction_days=90):
     from astropy import units as u
     from astropy.coordinates import SkyCoord,AltAz
     az=_number(az_deg,0,360,"azimuth")%360
     alt=_number(alt_deg,-90,90,"altitude")
     site=_site(latitude_deg,longitude_deg,height_m)
-    with _offline(utc) as (t,meta):
+    with _offline(utc,allow_prediction=allow_prediction,max_prediction_days=max_prediction_days) as (t,meta):
         frame=AltAz(obstime=t,location=site,pressure=0*u.hPa)
         c=SkyCoord(az=az*u.deg,alt=alt*u.deg,frame=frame).icrs
         return dict(ra_deg=float(c.ra.degree),dec_deg=float(c.dec.degree),

@@ -101,7 +101,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                              arrival_monotonic_ns=frame.arrival_monotonic_ns,
                              media_position_ms=frame.media_position_ms,exposure_utc=None,
                              timing_status=frame.timing_status,discontinuity=gap,
-                             generation=frame.generation,time_quality=quality,
+                             generation=frame.generation,time_quality=quality,image_shape=list(shape),
                              detection=asdict(detection),tracking=linking)
                     log.write(json.dumps(row,allow_nan=False)+"\n")
                     archive.submit(frame.index,frame.image,
