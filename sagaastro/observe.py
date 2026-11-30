@@ -15,6 +15,8 @@ from .events import EventRecorder,EvidenceFrame,write_json
 from .pipeline import CaptureWorker
 from .store import Store
 from .tracking import Tracker
+from .writer import ArchiveWorker
+from .timing import TimingMonitor
 
 def profile_snapshot(db_path,profile_id,revision=None):
     if profile_id is None:
@@ -29,7 +31,8 @@ def profile_snapshot(db_path,profile_id,revision=None):
                 source="STORED_PROFILE_UNVERIFIED")
 
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
-            queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None):
+            queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
+            reconnect_attempts=0):
     if limit is not None and (type(limit) is not int or limit<1):
         raise ValueError("frame limit must be positive")
     if type(source) is int and not preview and limit is None:
@@ -61,7 +64,13 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     root.mkdir(parents=True,exist_ok=False)
     recorder=EventRecorder(root/"events",pre=pre,post=post,session_bytes=session_bytes)
     worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
-                         capacity=queue_capacity,live=live)
+                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts)
+    def encode(image):
+        ok,encoded=cv.imencode(".png",image)
+        if not ok: raise OSError("PNG encoding failed")
+        return encoded.tobytes()
+    archive=ArchiveWorker(recorder,encode)
+    timing=TimingMonitor()
     write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),
         software_version=__version__,git_sha=None,opencv=cv.__version__,numpy=np.__version__,
         source_kind="injected_test_source" if capture_factory else ("camera" if live else "recorded"),
@@ -70,35 +79,38 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         "targets.meteors","storage.raw_video","storage.max_mb"],
         effective_parameters=dict(history=5,min_delta=detector.min_delta,sigma=6,
             min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
-            pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes),
+            pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
+            reconnect_attempts=reconnect_attempts,archive_queue_capacity=2),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
-    previous=previous_shape=None
+    previous=previous_shape=previous_generation=None
     reason="ERROR_OR_INTERRUPTED"
     start=monotonic()
+    archive.start()
     try:
         with (root/"analysis.jsonl").open("x",encoding="utf-8") as log:
             with worker:
                 for frame in worker:
                     shape=tuple(frame.image.shape)
-                    gap=previous is not None and (frame.index!=previous+1 or shape!=previous_shape)
+                    gap=previous is not None and (frame.index!=previous+1 or shape!=previous_shape or frame.generation!=previous_generation)
                     if gap: detector.history.clear()
                     detection=detector.process(frame.image)
                     linking=tracker.step(frame.index,detection.blobs,discontinuity=gap)
+                    quality=timing.sample(frame)
                     row=dict(type="frame",index=frame.index,arrival_utc=frame.arrival_utc,
                              arrival_monotonic_ns=frame.arrival_monotonic_ns,
                              media_position_ms=frame.media_position_ms,exposure_utc=None,
                              timing_status=frame.timing_status,discontinuity=gap,
+                             generation=frame.generation,time_quality=quality,
                              detection=asdict(detection),tracking=linking)
                     log.write(json.dumps(row,allow_nan=False)+"\n")
-                    ok,encoded=cv.imencode(".png",frame.image)
-                    if not ok: raise OSError("PNG encoding failed")
-                    recorder.accept(EvidenceFrame(frame.index,encoded.tobytes(),
+                    archive.submit(frame.index,frame.image,
                         dict(arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
-                             timing_status=frame.timing_status)),bool(detection.blobs),discontinuity=gap)
+                             timing_status=frame.timing_status,generation=frame.generation,time_quality=quality),
+                        bool(detection.blobs),discontinuity=gap)
                     count+=1
                     components+=len(detection.blobs)
-                    previous,previous_shape=frame.index,shape
+                    previous,previous_shape,previous_generation=frame.index,shape,frame.generation
                     if preview:
                         display=frame.image.copy()
                         for a in linking["assignments"]:
@@ -118,9 +130,10 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             # Do not hide a producer failure merely because consumer hit its limit.
             if worker.error is not None: raise RuntimeError("capture worker failed") from worker.error
             log.write(json.dumps(dict(type="final_tracks",tracks=tracker.finish()),allow_nan=False)+"\n")
-        recorder.finish(reason)
+        archive.finish(reason)
     except BaseException:
-        try: recorder.finish("ERROR_OR_INTERRUPTED")
+        try:
+            if not archive.closed: archive.finish("ERROR_OR_INTERRUPTED")
         except Exception: pass
         raise
     finally:
@@ -137,7 +150,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             source_integrity="FINAL_HASH_UNAVAILABLE"
     summary=dict(source_sha256_at_end=final_hash,source_integrity=source_integrity,termination=reason,processed_frames=count,pixel_components=components,
         host_processing_fps=count/elapsed if elapsed>0 else None,
-        capture=worker.stats(),archive=recorder.stats(),device_losses="NOT_ESTABLISHED",
+        capture=worker.stats(),archive=archive.stats(),device_losses="NOT_ESTABLISHED",
         scientific_status="NOT_ESTABLISHED")
     write_json(root/"summary.json",summary)
     return summary
@@ -153,13 +166,14 @@ def main():
     parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
     parser.add_argument("--max-frames",type=int)
+    parser.add_argument("--reconnect-attempts",type=int,default=0,help="opt-in live camera reopen attempts")
     parser.add_argument("--pre-frames",type=int,default=5)
     parser.add_argument("--post-frames",type=int,default=5)
     args=parser.parse_args()
     try:
         result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
-            pre=args.pre_frames,post=args.post_frames)
+            pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts)
     except (OSError,ValueError,RuntimeError,KeyError) as error:
         parser.exit(1,f"Observation error: {error}\n")
     print(json.dumps(result,indent=2))

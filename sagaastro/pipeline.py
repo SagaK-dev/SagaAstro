@@ -6,11 +6,16 @@ from time import monotonic
 
 class CaptureWorker:
     def __init__(self, factory, *, capacity=4, live=False, timeout=5,
-                 max_frame_bytes=32*1024*1024):
+                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5):
         if type(capacity) is not int or not 1<=capacity<=32:
             raise ValueError("capacity must be 1–32")
         if not 0<timeout<=60 or type(max_frame_bytes) is not int or not 0<max_frame_bytes<=64*1024*1024:
             raise ValueError("invalid capture limits")
+        if type(reconnect_attempts) is not int or not 0<=reconnect_attempts<=10 or not 0<=reconnect_delay<=5:
+            raise ValueError("invalid reconnect policy")
+        if reconnect_attempts and not live: raise ValueError("reconnect is live-only")
+        self.reconnect_attempts,self.reconnect_delay=reconnect_attempts,reconnect_delay
+        self.reconnects=self.generation=0
         self.factory,self.live,self.timeout=factory,live,timeout
         self.max_frame_bytes=max_frame_bytes
         self.queue=Queue(capacity)
@@ -23,37 +28,44 @@ class CaptureWorker:
     def _run(self):
         self.reason="RUNNING"
         try:
-            with self.factory() as source:
-                while not self.stop.is_set():
-                    frame=source.read()
-                    if frame is None:
-                        self.reason="EOF_OR_DECODE_FAILURE"
-                        break
-                    self.read_count+=1
-                    if self.stop.is_set():
-                        self.stop_discards+=1
-                        break
-                    if not 0<frame.image.nbytes<=self.max_frame_bytes:
-                        raise ValueError("frame exceeds byte limit")
-                    frame=replace(frame,image=frame.image.copy())
-                    if self.live:
-                        try:
-                            self.queue.put_nowait(frame)
-                            self.enqueued+=1
-                        except Full:
-                            self.dropped+=1
-                    else:
+            while not self.stop.is_set():
+                try:
+                    with self.factory() as source:
                         while not self.stop.is_set():
-                            try:
-                                self.queue.put(frame,timeout=.05)
-                                self.enqueued+=1
+                            frame=source.read()
+                            if frame is None:
+                                self.reason="EOF_OR_DECODE_FAILURE"
+                                return
+                            index=self.read_count
+                            self.read_count+=1
+                            if self.stop.is_set():
+                                self.stop_discards+=1
                                 break
-                            except Full:
-                                pass
-                        else:
-                            self.stop_discards+=1
-                if self.reason=="RUNNING":
-                    self.reason="STOP_REQUESTED"
+                            if not 0<frame.image.nbytes<=self.max_frame_bytes:
+                                raise ValueError("frame exceeds byte limit")
+                            frame=replace(frame,index=index,image=frame.image.copy(),generation=self.generation)
+                            if self.live:
+                                try:
+                                    self.queue.put_nowait(frame)
+                                    self.enqueued+=1
+                                except Full:
+                                    self.dropped+=1
+                            else:
+                                while not self.stop.is_set():
+                                    try:
+                                        self.queue.put(frame,timeout=.05)
+                                        self.enqueued+=1
+                                        break
+                                    except Full: pass
+                                else: self.stop_discards+=1
+                    break
+                except OSError:
+                    if not self.live or self.reconnects>=self.reconnect_attempts:
+                        raise
+                    if self.stop.wait(self.reconnect_delay): break
+                    self.reconnects+=1
+                    self.generation+=1
+            self.reason="STOP_REQUESTED"
         except Exception as error:
             self.error=error
             self.reason="CAPTURE_ERROR"
@@ -96,4 +108,5 @@ class CaptureWorker:
         return dict(read_count=self.read_count,enqueued=self.enqueued,
                     queue_drops=self.dropped,stop_discards=self.stop_discards,
                     unconsumed=self.queue.qsize(),termination=self.reason,
+                    reconnect_attempts_used=self.reconnects,
                     device_dropped_frames=None,worker_stopped=not self.thread.is_alive())

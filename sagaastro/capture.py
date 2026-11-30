@@ -15,6 +15,7 @@ class Frame:
     media_position_ms: float | None
     exposure_utc: None = None
     timing_status: str = "NOT_ESTABLISHED"
+    generation: int = 0
 
 def _cv2():
     try:
