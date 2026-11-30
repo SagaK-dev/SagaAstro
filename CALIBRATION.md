@@ -11,3 +11,21 @@ at zenith/nadir. No solution is marked VALID. A real calibration requires
 measured lens parameters, orientation, timestamps, residuals, uncertainties,
 independent stars and invalidation on configuration change. Do not attach
 ideal-model output to detected candidates as measured sky positions.
+
+## Manual correspondence diagnostic
+
+alignment.py fits a proper rotation by SVD (Wahba/orthogonal Procrustes)
+with fixed ideal intrinsics. Minimum three fit points and two separately
+supplied withheld points; duplicate pixels, overlap and nearly parallel rays
+are rejected. No robust outlier rejection or intrinsic parameter estimation.
+Training/holdout angular RMS and max residuals are reported. The residual
+gate is provisional (0.1/0.25 degree), not a validated accuracy requirement.
+Passing does not create a VALID calibration, because the correspondence
+identities, source time, real optics and independence are unverified.
+
+CLI: python -m sagaastro.align correspondences.json alignment.json
+Input: JSON object with camera (focal_px,cx,cy,projection,max_theta_deg),
+training and holdout arrays of objects (x,y,azimuth_deg,altitude_deg).
+Each direction is geometric ENU AltAz at one common observation time.
+Output contains input SHA-256, fit rotation, per-point residuals and explicit
+NOT_ESTABLISHED state; never overwrites an existing output.

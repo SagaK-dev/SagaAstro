@@ -28,3 +28,5 @@ Run 46268624089 video job logs: Ubuntu 141364224238, Windows 141364224407, macOS
 Baseline 0c7ae96 run 46268908985: 9/9 success, 60 tests per video job, generated AVI replay passed. M2.6 archive worker, reconnect and clock diagnostics added; new CI pending.
 
 M3 tests cover J2000 JD, approximate GMST sanity, coordinate roundtrip, angular-distance references, invalid input, final IERS coverage, ideal optical geometry. Not independent astrometric accuracy validation. New CI pending.
+
+M2.6 commit 229f98c run 46367708817 completed successfully (9/9 jobs). Manual known-correspondence alignment adds synthetic rotation recovery, wrong withheld input, overlap, degeneracy and reflection tests. No real star matching or independent validation.

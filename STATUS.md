@@ -15,7 +15,8 @@
 | Bounded archive worker, opt-in reconnect, host timing diagnostics | Implemented; CI pending; real camera NOT_RUN |
 | Integrated rendering, full profile application | NOT_IMPLEMENTED |
 | Offline time/ICRS/AltAz calculation and ideal camera projections | Prototype; CI pending; independent accuracy NOT_ESTABLISHED |
-| Plate solving, distortion, calibrated overlay, catalogs, classification, shower inference | NOT_IMPLEMENTED |
+| Known-correspondence attitude fit and withheld residual diagnostic | Prototype; CI pending; calibration NOT_ESTABLISHED |
+| Blind plate solving, distortion, calibrated overlay, catalogs, classification, shower inference | NOT_IMPLEMENTED |
 | Scientific validity | NOT_ESTABLISHED |
 | Real hardware / throughput / latency | NOT_RUN |
 | Automated tests | Baseline 0c7ae96 run 46268908985 passed 9/9; latest CI pending |

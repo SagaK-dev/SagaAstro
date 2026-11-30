@@ -60,3 +60,5 @@ Verify a completed archive with `python -m sagaastro.verify session-001`.
 `python -m sagaastro.sky --utc 2020-01-01T00:00:00Z --longitude 138 --latitude 35 --height 10 --icrs 100 20`
 
 Coordinates above are a synthetic example, not user settings. Final bundled IERS-B only; dates outside coverage are rejected. No link to measured frames or calibrated overlay yet. Ideal camera projections are provided separately. See CALIBRATION.md.
+
+Manual attitude diagnostic: `python -m sagaastro.align correspondences.json alignment.json` (known star directions supplied by caller; see CALIBRATION.md). Not blind plate solving.
