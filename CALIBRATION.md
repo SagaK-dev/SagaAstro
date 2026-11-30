@@ -29,3 +29,6 @@ training and holdout arrays of objects (x,y,azimuth_deg,altitude_deg).
 Each direction is geometric ENU AltAz at one common observation time.
 Output contains input SHA-256, fit rotation, per-point residuals and explicit
 NOT_ESTABLISHED state; never overwrites an existing output.
+
+## Restricted distortion and intrinsic fit
+Brown radial k1/k2 + tangential p1/p2 for pinhole, radial k1/k2 on equidistant normalized angle for fisheye. Conservative derivative bound restricts the circular domain to ensure a unique inverse; stronger real distortions may be refused. Fixed known attitude least squares estimates focal length, optical center and coefficients using training only. This is not joint attitude/intrinsics fitting or validated real-lens calibration. SciPy is optional via requirements-astro.txt.
