@@ -55,3 +55,17 @@ meteors. No real sky/meteor accuracy claim.
 CI includes generated MJPG AVI fixtures on three operating systems and
 an Ubuntu FFmpeg-generated codec matrix; consult actual job logs for verified
 combinations. No test with the user's actual recordings yet.
+
+## Batch processing
+    python -m sagaastro.video_batch one.mp4 two.mov three.avi --output batch-001 --archive-policy deferred
+
+At most 100 explicit files, sequentially processed into numbered independent
+sessions. Shared optional frame range and profile snapshot; each session
+has its own PNG byte cap (not an overall batch disk budget). Missing or
+unreadable files are recorded and later inputs continue. Existing output
+directories are refused. batch-plan.json and incremental batch-results.jsonl
+remain even if interrupted; batch-summary.json is written after normal return.
+No automatic source discovery or deletion. A batch successful structural
+processing count is not proof of full decode. A short requested range or
+failed item yields CLI exit code 2. Single recorded observe likewise exits 2
+for a short requested range or failed endpoint hash while preserving summary.

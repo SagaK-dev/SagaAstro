@@ -33,3 +33,5 @@ Run 46391116411 concluded failure (17 success, 3 cancelled macOS jobs; no failed
 11dd202 run 46394892783 encountered capture mock compatibility errors; explicit readonly_frames option restores default protocol. New CI pending. Post-roll parallel batching and copy telemetry are experimental.
 
 Recorded input range commit 9e4e5e6 run 46396014313 completed 21/21; Ubuntu combined 190 tests. Progress commit d520cd4 run 46396299238 Ubuntu combined 194 tests OK, other jobs pending at check. Recorded event CSV/JSON and Ubuntu codec smoke added, new CI pending. Actual user recording and validated exposure time NOT_RUN/NOT_ESTABLISHED. 600-second branch soak not visible via PR-only connector; no completion claimed.
+
+Progress commit d520cd4 run 46396299238 completed 21/21, Ubuntu combined 194 tests. Event report commit 0584ac2 run 46396781782 Ubuntu combined 195 tests OK; codec job and other jobs pending at check. Added sequential batch, independent failure accounting, range status verification and CLI nonzero on incomplete requested range; new CI pending.

@@ -72,6 +72,19 @@ def verify_session(directory):
             rr=summary['recorded_range']
             if rr['start_frame']!=start or rr['end_frame_exclusive']!=end or rr['decoded_range_count']!=processed or rr['first_source_frame']!=(start if processed else None) or rr['last_source_frame']!=(start+processed-1 if processed else None):
                 errors.append('recorded range summary mismatch')
+            limit=recorded["max_frames"]
+            if limit is not None and (type(limit) is not int or limit<1):raise ValueError("invalid recorded max_frames")
+            requested=end-start if end is not None else None
+            if limit is not None:requested=min(requested,limit) if requested is not None else limit
+            skipped=summary["capture"]["source_frames_skipped"]
+            if type(skipped) is not int or not 0<=skipped<=start or (processed and skipped!=start) or rr["skipped_frames"]!=skipped or rr["requested_count"]!=requested:
+                errors.append("recorded range accounting mismatch")
+            expected=("REQUESTED_COUNT_PROCESSED" if requested is not None and processed==requested else
+                      "USER_STOPPED" if summary["termination"]=="USER_STOP" else
+                      "REQUESTED_COUNT_NOT_REACHED" if requested is not None or skipped<start or processed==0 else
+                      "EOF_OR_DECODE_FAILURE_UNRESOLVED")
+            if rr["status"]!=expected or (requested is not None and processed>requested):
+                errors.append("recorded range completion mismatch")
         evidence_indices=set()
         event_root=root/"events"
         if event_root.is_symlink() or not event_root.is_dir():

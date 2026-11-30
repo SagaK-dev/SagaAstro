@@ -293,7 +293,14 @@ def run(db_path):
             return
         child=None
         stop_button.configure(state="disabled")
-        state.set(f"Observation process exited: {code}. Check summary and verify session.")
+        from .verify import _json
+        try:
+            summary=_json(active_session/"summary.json")
+            rr=summary.get("recorded_range")
+            label=rr["status"] if rr is not None else summary["termination"]
+            state.set(f"{label}: {summary['processed_frames']} frames; exit {code}. Verify session.")
+        except (OSError,ValueError,KeyError,TypeError):
+            state.set(f"Observation process exited: {code}. No readable summary; incomplete.")
     def launch(camera):
         nonlocal child,active_session
         if child is not None and child.poll() is None:

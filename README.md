@@ -100,3 +100,5 @@ Experimental joint attitude/focal/center fitting: `python -m sagaastro.joint_fit
 
 ## Recorded video workflow
 Use Analyze video in the desktop window, with zero-based start/end frame, optional preview, progress and cooperative stop. CLI: `python -m sagaastro.video_input recording.MOV`; `python -m sagaastro.observe --file recording.MOV --session session-001 --start-frame 0 --end-frame 1800 --archive-policy deferred --progress`; `python -m sagaastro.video_report session-001 events.csv`. See RECORDED_VIDEO.md for supported suffixes, actual decoder dependencies, timestamp limitations and reanalysis.
+
+Multiple recorded inputs (explicit paths, independent output sessions): `python -m sagaastro.video_batch one.mp4 two.mov --output batch-001 --archive-policy deferred`. See RECORDED_VIDEO.md. No full-file decode completion claim when EOF/decode failure cannot be distinguished.

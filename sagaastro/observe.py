@@ -250,5 +250,10 @@ def main():
     except (OSError,ValueError,RuntimeError,KeyError) as error:
         parser.exit(1,f"Observation error: {error}\n")
     print(json.dumps(result,indent=2))
+    if result["source_integrity"] in ("ENDPOINT_HASH_MISMATCH","FINAL_HASH_UNAVAILABLE"):
+        return 2
+    if result["recorded_range"] is not None and result["recorded_range"]["status"]=="REQUESTED_COUNT_NOT_REACHED":
+        return 2
+    return 0
 
-if __name__=="__main__": main()
+if __name__=="__main__": raise SystemExit(main())

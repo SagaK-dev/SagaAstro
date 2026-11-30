@@ -56,3 +56,5 @@ Added capture-owned read-only sharing, persistent bounded encoder pool, opportun
 
 ## Recorded input priority
 Extend existing local replay to sequential frame ranges and source frame provenance, desktop headless/preview options, progress/cooperative stop, event CSV/JSON export and generated encoded codec matrix. Next: actual user video acceptance (including VFR/HDR/orientation), independent timestamp/PTS quality, batch selection and annotated playback/clip export, calibrated time-bound overlay. Scientific/hardware gates remain unchanged.
+
+Recorded input review adds explicit sequential multi-file batch and range completion accounting; user source samples, native GUI acceptance, VFR/PTS/HDR validation, timestamp-bound astronomy and annotated video output remain open.
