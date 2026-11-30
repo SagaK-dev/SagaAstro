@@ -52,3 +52,11 @@ See OBSERVATION.md for limits, local archive, tracking and profile snapshots.
 Select a saved profile in the settings window and choose Observe camera or
 Analyze video to launch a local preview subprocess. This launcher is experimental.
 Verify a completed archive with `python -m sagaastro.verify session-001`.
+
+## Offline sky calculation (experimental)
+
+`python -m pip install -r requirements-astro.txt`
+
+`python -m sagaastro.sky --utc 2020-01-01T00:00:00Z --longitude 138 --latitude 35 --height 10 --icrs 100 20`
+
+Coordinates above are a synthetic example, not user settings. Final bundled IERS-B only; dates outside coverage are rejected. No link to measured frames or calibrated overlay yet. Ideal camera projections are provided separately. See CALIBRATION.md.

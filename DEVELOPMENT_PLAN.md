@@ -22,3 +22,6 @@ Real hardware and scientific validation remain unestablished.
 
 No stage is complete solely because implementation exists. Keep draft until
 acceptance gates are met. No automatic deletion or external data transfer.
+
+## Next acceptance gates
+M2.6 archive/reconnect/clock diagnostics implemented; real camera, integrated GUI, full disk limits and real replay still open. M3.1 offline final-IERS coordinate calculation and M3.2 ideal projections are early slices only; independent reference and real calibration tests are required before release. M3.3 must bind valid calibrated solutions to profile revision, camera generation and verified source time.

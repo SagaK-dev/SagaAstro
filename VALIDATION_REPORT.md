@@ -26,3 +26,5 @@ M2.2–3 run 46268518705 succeeded; M2.4–5 run 46268624089 passed all nine job
 Run 46268624089 video job logs: Ubuntu 141364224238, Windows 141364224407, macOS 141364224475 each ran 50 tests with OK. M2.6 adds command construction tests and generated MJPG encode/decode replay; codec availability is explicit. Real hardware and GUI smoke remain NOT_RUN.
 
 Baseline 0c7ae96 run 46268908985: 9/9 success, 60 tests per video job, generated AVI replay passed. M2.6 archive worker, reconnect and clock diagnostics added; new CI pending.
+
+M3 tests cover J2000 JD, approximate GMST sanity, coordinate roundtrip, angular-distance references, invalid input, final IERS coverage, ideal optical geometry. Not independent astrometric accuracy validation. New CI pending.

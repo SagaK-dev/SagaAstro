@@ -15,3 +15,5 @@ Angular motion alone does not establish physical velocity.
 
 Future algorithms must be validated against independent references and real
 observations. No coordinate computation or shower classifier is included in M0.
+
+M3 prototype adds Astropy ICRS/geometric AltAz transforms with explicit UTC and final IERS-B, no refraction or distance/proper-motion model, plus ideal pinhole/equidistant projections. Independent observational accuracy remains NOT_ESTABLISHED. See CALIBRATION.md and DATA_SOURCES.md.

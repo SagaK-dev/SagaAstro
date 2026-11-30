@@ -14,9 +14,10 @@
 | Desktop observation launcher (separate process/preview) | Implemented; GUI smoke NOT_RUN |
 | Bounded archive worker, opt-in reconnect, host timing diagnostics | Implemented; CI pending; real camera NOT_RUN |
 | Integrated rendering, full profile application | NOT_IMPLEMENTED |
-| Astrometry, catalogs, classification, shower inference | NOT_IMPLEMENTED |
+| Offline time/ICRS/AltAz calculation and ideal camera projections | Prototype; CI pending; independent accuracy NOT_ESTABLISHED |
+| Plate solving, distortion, calibrated overlay, catalogs, classification, shower inference | NOT_IMPLEMENTED |
 | Scientific validity | NOT_ESTABLISHED |
 | Real hardware / throughput / latency | NOT_RUN |
-| Automated tests | M2.2–3 run 46268518705 passed; M2.4–5 run 46268624089 passed 9/9; latest CI pending |
+| Automated tests | Baseline 0c7ae96 run 46268908985 passed 9/9; latest CI pending |
 
 No scientific or hardware performance claim is supported by M0.
