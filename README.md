@@ -93,3 +93,5 @@ measures synthetic detector processing only. See USER_MANUAL.md and BENCHMARK.md
 
 ## Experimental package and performance comparison
 Install from source locally: `python -m pip install '.[full]'` (Tk is an OS/Python dependency). This is an alpha wheel, not a signed native installer; not a public release. `python -m sagaastro.perf_compare` compares reference/optimized detectors with exact record checking; `python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60` measures synthetic recorded input with archive verification, excluding GUI and real camera timing.
+
+Opt-in `--archive-policy deferred --ring-mb 32` avoids idle PNG encodes. Raw ring memory and pre-roll availability differ from eager mode. `python -m sagaastro.archive_compare` checks same-source evidence equivalence; `python -m sagaastro.paced_replay --width 1920 --height 1080 --fps 30 --seconds 10` exercises synthetic paced live queue accounting. Install optional `.[monitor]` for RSS samples. No hardware benchmark claim.

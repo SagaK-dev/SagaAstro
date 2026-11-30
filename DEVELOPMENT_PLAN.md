@@ -47,3 +47,5 @@ M6 packaging slice: internal setuptools wheel and cross-platform isolated import
 P0 deferred archive: reduce idle encoding with a bounded decoded ring, compare sparse/dense replay, preserve explicit pre-roll availability and disk budget. Keep eager default until real workload and equivalence gates are established. Next stress/soak and resource telemetry.
 
 P0 acceptance: paired same-source archive equivalence and short repeated stress added; require identical semantic outputs when both rings have sufficient capacity. Real continuous camera soak, paced backlog and memory trend remain open.
+
+Paced synthetic 10-second CI and optional bounded process telemetry added. No real-time camera, actual sensor latency or leak proof. Next: longer hardware soak, native integrated UI, calibration and classification gates, dependency and release audit.

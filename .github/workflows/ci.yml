@@ -139,3 +139,19 @@ jobs:
             archive-paired.json
             archive-stress.json
           if-no-files-found: error
+
+  paced-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-video.txt "psutil>=6,<9"
+      - run: python -m sagaastro.paced_replay --width 1920 --height 1080 --fps 30 --seconds 10 --output paced-1080p.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paced-synthetic-resources
+          path: paced-1080p.json
+          if-no-files-found: error
