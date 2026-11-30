@@ -43,3 +43,5 @@ Bounded KD-tree neighbor triangle index, unordered PCA endpoints and descriptive
 Prioritize exact detector speedup after baseline 9.954 FPS. Preserve original reference engine for regressions; compare all history lengths and exact full detection records, report stage timings and memory. Do not infer full camera performance from detector benchmark. Next full-pipeline replay/soak and package smoke, then remaining calibration and data gates.
 
 M6 packaging slice: internal setuptools wheel and cross-platform isolated import/CLI smoke, no native installer, public publishing, signing, or rights clearance. Recorded synthetic pipeline benchmark added; use measured bottleneck to prioritize storage, then real camera soak and scientific acceptance.
+
+P0 deferred archive: reduce idle encoding with a bounded decoded ring, compare sparse/dense replay, preserve explicit pre-roll availability and disk budget. Keep eager default until real workload and equivalence gates are established. Next stress/soak and resource telemetry.

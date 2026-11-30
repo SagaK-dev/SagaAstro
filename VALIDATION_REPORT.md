@@ -42,3 +42,5 @@ Baseline b1da211 run 46372400031 14/14, 143 combined tests; GUI virtual smoke PA
 Run 46388815545 benchmark jobs: same-runner 8.503 vs 33.915 detector FPS (3.989x), 17 exact records; history 41,472,000 vs 10,368,000 bytes; RSS median both 284,213,248 bytes. Recorded 60-frame 1080p replay 14.397 FPS, 107,229,010 session bytes; target unmet. Artifacts 15360724831 and 15361912558. Subsequent follow-up isolates equivalence RSS, adds stage totals, lossless compression policy and CI comparison; new CI pending.
 
 5e42c04 run 46389171098: Ubuntu combined 156 tests OK; Windows video job 141747014173 failed test_replay_compression_and_timings (encode_seconds=0.0). High-resolution perf_counter intervals and deterministic timing regression added. Latest CI pending; other jobs may remain queued. Replay benchmark artifact 15362555329: default 28.163 FPS, PNG 0 25.003 FPS, both below target. No claim of real camera 30 FPS.
+
+8296eed run 46389436397 completed 18/18. Deferred archive tests cover quiet source, event manifest equality with sufficient ring budget, gap reset, raw byte cap, trigger reservation and integrated quiet replay. Current CI pending.

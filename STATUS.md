@@ -21,3 +21,5 @@ CI evidence: baseline 098f4fc run 46368218750 12/12 (85 tests per combined job);
 No real Gaia export or rights clearance.
 
 P0: exact optimized detector and paired measurements; M6 synthetic replay and internal wheel smoke added. Run 46389171098 detector 48.924 FPS (reference 13.359), replay default 28.163 FPS; PNG 0 slower/larger. Windows timing assertion failed; correction committed, latest CI pending. Full real camera performance remains NOT_RUN.
+
+Windows timing correction 8296eed run 46389436397 completed 18/18. Opt-in deferred PNG archive and comparisons added; new CI pending.

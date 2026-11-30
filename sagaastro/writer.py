@@ -31,12 +31,21 @@ class ArchiveWorker:
                     self.recorder.finish(item[1])
                     break
                 _,index,image,metadata,trigger,gap=item
-                start=perf_counter()
-                png=self.encoder(image)
-                self.encode_seconds+=perf_counter()-start
-                start=perf_counter()
-                self.recorder.accept(EvidenceFrame(index,png,metadata),trigger,discontinuity=gap)
-                self.record_seconds+=perf_counter()-start
+                if hasattr(self.recorder,"accept_raw"):
+                    start=perf_counter()
+                    before=self.recorder.encode_seconds
+                    self.recorder.accept_raw(index,image,metadata,trigger,discontinuity=gap)
+                    elapsed=perf_counter()-start
+                    encode_elapsed=self.recorder.encode_seconds-before
+                    self.encode_seconds+=encode_elapsed
+                    self.record_seconds+=max(0.,elapsed-encode_elapsed)
+                else:
+                    start=perf_counter()
+                    png=self.encoder(image)
+                    self.encode_seconds+=perf_counter()-start
+                    start=perf_counter()
+                    self.recorder.accept(EvidenceFrame(index,png,metadata),trigger,discontinuity=gap)
+                    self.record_seconds+=perf_counter()-start
                 self.written+=1
         except Exception as error:
             self.error=error
@@ -80,7 +89,10 @@ class ArchiveWorker:
     def stats(self):
         if not self.done.is_set() or self.error is not None:
             raise RuntimeError("archive stats not final")
-        return dict(self.recorder.stats(),submitted_frames=self.submitted,
+        base=self.recorder.stats()
+        base.setdefault("archive_policy","EAGER_PNG_V1")
+        base.setdefault("encoded_frames",self.written)
+        return dict(base,submitted_frames=self.submitted,
                     written_frames=self.written,archive_queue_drops=0,
                     encode_seconds=self.encode_seconds,record_seconds=self.record_seconds,
                     submit_queue_wait_seconds=self.submit_wait_seconds)

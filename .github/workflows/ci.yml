@@ -88,12 +88,18 @@ jobs:
       - run: python -m pip install -r requirements-video.txt
       - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --output replay-1080p.json
       - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --png-compression 0 --output replay-1080p-png0.json
+      - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --archive-policy deferred --output replay-deferred-dense.json
+      - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --pattern sparse --output replay-eager-sparse.json
+      - run: python -m sagaastro.pipeline_benchmark --width 1920 --height 1080 --frames 60 --pattern sparse --archive-policy deferred --output replay-deferred-sparse.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-replay-benchmark
           path: |
             replay-1080p.json
             replay-1080p-png0.json
+            replay-deferred-dense.json
+            replay-eager-sparse.json
+            replay-deferred-sparse.json
           if-no-files-found: error
 
   package-smoke:

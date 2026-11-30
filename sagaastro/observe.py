@@ -33,8 +33,10 @@ def profile_snapshot(db_path,profile_id,revision=None):
 
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
             queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
-            reconnect_attempts=0,png_compression=None):
+            reconnect_attempts=0,png_compression=None,archive_policy="eager",ring_bytes=32*1024*1024):
     validate_compression(png_compression)
+    if archive_policy not in ("eager","deferred") or type(ring_bytes) is not int or not 1<=ring_bytes<=512*1024*1024:
+        raise ValueError("invalid archive policy or ring byte limit")
     if limit is not None and (type(limit) is not int or limit<1):
         raise ValueError("frame limit must be positive")
     if type(source) is int and not preview and limit is None:
@@ -64,11 +66,15 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         source=path
     root=Path(directory)
     root.mkdir(parents=True,exist_ok=False)
-    recorder=EventRecorder(root/"events",pre=pre,post=post,session_bytes=session_bytes)
-    worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
-                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts)
     def encode(image):
         return encode_png(image,png_compression)
+    if archive_policy=="deferred":
+        from .deferred_archive import DeferredRecorder
+        recorder=DeferredRecorder(root/"events",encoder=encode,pre=pre,post=post,ring_bytes=ring_bytes,session_bytes=session_bytes)
+    else:
+        recorder=EventRecorder(root/"events",pre=pre,post=post,ring_bytes=ring_bytes,session_bytes=session_bytes)
+    worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
+                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts)
     archive=ArchiveWorker(recorder,encode)
     timing=TimingMonitor()
     write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),
@@ -80,7 +86,8 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         effective_parameters=dict(detector_algorithm=DETECTOR_ALGORITHM,history=5,min_delta=detector.min_delta,sigma=6,
             min_pixels=3,global_fraction=.25,max_step_px=40,max_gap=2,
             pre_frames=pre,post_frames=post,queue_capacity=queue_capacity,session_png_bytes_limit=session_bytes,
-            reconnect_attempts=reconnect_attempts,archive_queue_capacity=2,png_compression=png_compression),
+            reconnect_attempts=reconnect_attempts,archive_queue_capacity=2,png_compression=png_compression,
+            archive_policy=archive_policy,ring_bytes=ring_bytes,ring_storage="DECODED_PIXELS" if archive_policy=="deferred" else "PNG"),
         scientific_status="NOT_ESTABLISHED",archive_kind="DECODED_UNANNOTATED_PNG_NOT_SENSOR_RAW"))
     count=components=0
     detector_seconds=tracking_seconds=log_seconds=0.
@@ -176,13 +183,15 @@ def main():
     parser.add_argument("--max-frames",type=int)
     parser.add_argument("--reconnect-attempts",type=int,default=0,help="opt-in live camera reopen attempts")
     parser.add_argument("--png-compression",type=int,choices=range(10),help="lossless PNG level; default uses OpenCV default")
+    parser.add_argument("--archive-policy",choices=("eager","deferred"),default="eager")
+    parser.add_argument("--ring-mb",type=int,default=32,help="ring payload limit in MiB; decoded pixels for deferred policy")
     parser.add_argument("--pre-frames",type=int,default=5)
     parser.add_argument("--post-frames",type=int,default=5)
     args=parser.parse_args()
     try:
         result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
-            pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression)
+            pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024)
     except (OSError,ValueError,RuntimeError,KeyError) as error:
         parser.exit(1,f"Observation error: {error}\n")
     print(json.dumps(result,indent=2))

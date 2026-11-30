@@ -37,7 +37,7 @@ class EventRecorder:
         self.event_count=self.saved_bytes=self.suppressed=0
         self.last_index=None
 
-    def _begin(self,frame):
+    def _begin(self,frame,pre_frames=None):
         if self.event_count>=self.max_events or self.saved_bytes+len(frame.png)>self.session_bytes:
             self.suppressed+=1
             return
@@ -49,7 +49,7 @@ class EventRecorder:
         # Reserve budget for the trigger before retaining the newest pre-roll.
         available=self.session_bytes-self.saved_bytes-len(frame.png)
         selected=[]
-        for old in reversed(self.ring):
+        for old in (reversed(self.ring) if pre_frames is None else pre_frames):
             if len(old.png)>available: break
             selected.append(old)
             available-=len(old.png)
