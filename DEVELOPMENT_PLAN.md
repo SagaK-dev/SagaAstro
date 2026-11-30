@@ -53,3 +53,6 @@ Paced synthetic 10-second CI and optional bounded process telemetry added. No re
 P0: measure FIFO residence, bounded parallel trigger/pre-roll batches, compare explicit queue/encoder policies against serial. No automatic defaults change. Manual 10-minute synthetic soak definition added; do not claim execution before evidence. Next: improve sustained load if needed, independent optics and integrated GUI.
 
 Added capture-owned read-only sharing, persistent bounded encoder pool, opportunistic post-roll batches, OpenCV thread-limit experiment, branch-path-triggered 600-second synthetic soak and local joint rotation/focal/center prototype with fixed distortion. No automatic promotion. Next: validate CI and soak, actual hardware, calibrated live overlay, distortion-inclusive joint fitting and independent real catalogs/images.
+
+## Recorded input priority
+Extend existing local replay to sequential frame ranges and source frame provenance, desktop headless/preview options, progress/cooperative stop, event CSV/JSON export and generated encoded codec matrix. Next: actual user video acceptance (including VFR/HDR/orientation), independent timestamp/PTS quality, batch selection and annotated playback/clip export, calibrated time-bound overlay. Scientific/hardware gates remain unchanged.

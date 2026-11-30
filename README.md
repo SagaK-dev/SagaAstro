@@ -97,3 +97,6 @@ Install from source locally: `python -m pip install '.[full]'` (Tk is an OS/Pyth
 Opt-in `--archive-policy deferred --ring-mb 32` avoids idle PNG encodes. Raw ring memory and pre-roll availability differ from eager mode. `python -m sagaastro.archive_compare` checks same-source evidence equivalence; `python -m sagaastro.paced_replay --width 1920 --height 1080 --fps 30 --seconds 10` exercises synthetic paced live queue accounting. Install optional `.[monitor]` for RSS samples. No hardware benchmark claim.
 
 Experimental joint attitude/focal/center fitting: `python -m sagaastro.joint_fit input.json output.json` (known correspondences and initial rotation; fixed distortion). See CALIBRATION.md. No scientific calibration claim.
+
+## Recorded video workflow
+Use Analyze video in the desktop window, with zero-based start/end frame, optional preview, progress and cooperative stop. CLI: `python -m sagaastro.video_input recording.MOV`; `python -m sagaastro.observe --file recording.MOV --session session-001 --start-frame 0 --end-frame 1800 --archive-policy deferred --progress`; `python -m sagaastro.video_report session-001 events.csv`. See RECORDED_VIDEO.md for supported suffixes, actual decoder dependencies, timestamp limitations and reanalysis.

@@ -1,0 +1,57 @@
+# Recorded video analysis (experimental)
+
+Desktop: choose a saved profile, set start frame (zero-based) and exclusive
+end frame (blank = until decoder returns no image), optionally enable Video
+preview, then Analyze video. Headless is the desktop default for recorded
+input. Choose a new session directory. The camera launcher remains preview-on.
+No upload or network access. Original video stays unchanged.
+
+CLI:
+    python -m sagaastro.video_input recording.MOV
+    python -m sagaastro.observe --file recording.MOV --session run-001 --start-frame 0 --end-frame 1800 --archive-policy deferred --progress
+    python -m sagaastro.verify run-001
+    python -m sagaastro.video_report run-001 events.csv
+    python -m sagaastro.video_report run-001 events.json --format json
+    python -m sagaastro.history reanalyze run-001 recording.MOV run-002 --min-delta 25
+
+Frame range [start,end) counts successful decoded frames in backend order.
+No random seeking: preceding frames are decoded and skipped. Background
+history starts at requested start, not earlier; warmup affects candidates near
+the beginning. Source frame index is separate from session-local analysis
+index. Recorded producer uses backpressure, not live queue drop policy.
+--max-frames is an additional count limit. Reanalysis preserves saved requested
+range and count limit by default, not necessarily the same prefix if the
+original was stopped by a user. Reanalysis overrides are explicit.
+
+Video suffix allowlist: mp4, mov, avi, mkv, webm, m4v, mts, m2ts, mpg, mpeg,
+wmv, mxf, 3gp. This is not a universal codec guarantee. OpenCV/backend must
+actually decode. The optional inspector reads the first frame only. Width,
+height, FPS, frame count and nominal duration are backend-reported unverified.
+Media position is not an exposure timestamp or verified presentation timestamp;
+VFR, rotation metadata, high bit depth and HDR behavior are backend dependent.
+Decoded uint8 pixels only; no sensor RAW, original audio preservation, or
+original compressed event clip generation. Do not infer UTC from video names.
+
+--progress creates a best-effort local progress.json, updated about every
+0.5 s and at phase boundaries. Counts estimated from backend frame count are
+marked unverified. Stop observation creates stop.request for cooperative stop
+at a frame boundary or while waiting for the queue. Initial source hashing,
+a blocked codec/driver, or writer finalization cannot be immediately stopped.
+A progress record is not a success receipt; inspect summary and verify.
+EOF cannot be distinguished from decode failure by this backend. A finite
+requested range can report REQUESTED_COUNT_PROCESSED or REQUESTED_COUNT_NOT_REACHED.
+For whole-file processing, EOF_OR_DECODE_FAILURE_UNRESOLVED is explicit.
+An empty/short session may be structurally consistent, but is not a complete
+video analysis. Endpoint hashes do not prove immutability during the run.
+
+CSV/JSON candidate event index is written outside the original session
+without overwriting. It includes source frame index, backend media ms,
+saved evidence interval, and track IDs at the trigger. History viewer can
+export CSV. JSON also records analysis/source hashes and range. Missing
+values are unknown, not zero. Suppressed triggers are reported in JSON;
+CSV contains only archived event rows. Events are candidates, not confirmed
+meteors. No real sky/meteor accuracy claim.
+
+CI includes generated MJPG AVI fixtures on three operating systems and
+an Ubuntu FFmpeg-generated codec matrix; consult actual job logs for verified
+combinations. No test with the user's actual recordings yet.

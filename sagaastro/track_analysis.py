@@ -31,7 +31,7 @@ def analyze_track(directory,track_id,model):
     if type(gen) is not int or gen<0 or not isinstance(shape,list) or len(shape) not in (2,3) or any(type(v) is not int or v<1 for v in shape):
         raise ValueError("invalid generation or image shape")
     camera=DistortedCamera(**model["camera"]);orientation=Orientation(**model["orientation"])
-    directions=[];frames=[];media=[];features=[];closures=[];centroids=[]
+    directions=[];frames=[];media=[];features=[];closures=[];centroids=[];source_indices=[]
     digest=sha256()
     with _regular(root/"analysis.jsonl").open("rb") as handle:
         while True:
@@ -59,6 +59,7 @@ def analyze_track(directory,track_id,model):
             if ray is None: raise ValueError("track outside projection model")
             directions.append(orientation.camera_to_enu(ray))
             frames.append(row["index"])
+            source_indices.append(row.get("source_frame_index"))
             centroids.append((b["x"],b["y"]))
             media.append(row.get("media_position_ms"))
             features.append(dict(frame=row["index"],length_px=b["length_px"],linearity=b["linearity"],
@@ -98,7 +99,8 @@ def analyze_track(directory,track_id,model):
     candidates=[m["id"] for m in matches if m["status"]=="GEOMETRIC_CANDIDATE"]
     from .track_features import summarize_features
     descriptive=summarize_features(frames,centroids,features)
-    return dict(format_version=1,track_id=track_id,frames=frames,closure=closures[0]["closure"],
+    return dict(format_version=1,track_id=track_id,frames=frames,source_frame_indices=source_indices,
+                media_positions_ms=media,media_positions_status="BACKEND_REPORTED_UNVERIFIED",closure=closures[0]["closure"],
                 descriptive_features=descriptive,endpoint_order="UNORDERED_PCA_AXIS_NOT_TEMPORAL",
                 features=features,geometry=geometry,unresolved_reason=reason,timing=timing,
                 apparent_radiant_comparisons=matches,geometric_candidate_ids=candidates,

@@ -31,3 +31,5 @@ Baseline 39f315b run 46391116411 paced trial 281/300, 19 queue drops, Ubuntu 168
 Run 46391116411 concluded failure (17 success, 3 cancelled macOS jobs; no failed job shown). Run 46393945693 paired comparison completed; combined astronomy jobs each 176 tests OK; dense paced drop gate failed all policies despite fewer drops with buffering. GUI tuning and verifier hardening added, new CI pending. No stable 30 FPS claim.
 
 11dd202 run 46394892783 encountered capture mock compatibility errors; explicit readonly_frames option restores default protocol. New CI pending. Post-roll parallel batching and copy telemetry are experimental.
+
+Recorded input range commit 9e4e5e6 run 46396014313 completed 21/21; Ubuntu combined 190 tests. Progress commit d520cd4 run 46396299238 Ubuntu combined 194 tests OK, other jobs pending at check. Recorded event CSV/JSON and Ubuntu codec smoke added, new CI pending. Actual user recording and validated exposure time NOT_RUN/NOT_ESTABLISHED. 600-second branch soak not visible via PR-only connector; no completion claimed.

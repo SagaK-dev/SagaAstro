@@ -44,7 +44,11 @@ def inspect_session(directory):
     events=[]
     for p in sorted((root/"events").iterdir()):
         m=_json(p/"manifest.json")
+        trigger=next((r for r in m["frames"] if r["frame"]==m["trigger_frame"]),None)
+        metadata=trigger["metadata"] if trigger is not None else {}
         events.append(dict(event_id=p.name,trigger_frame=m["trigger_frame"],
+                           trigger_source_frame=metadata.get("source_frame_index"),
+                           trigger_media_position_ms=metadata.get("media_position_ms"),
                            frames=len(m["frames"]),termination=m["termination"],
                            classification=m["classification"]))
     return dict(integrity=result,events=events)

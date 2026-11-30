@@ -24,6 +24,7 @@ class HistoryWindow(tk.Toplevel):
         tools=ttk.Frame(self);tools.pack(fill="x",padx=12)
         self.refresh_button=ttk.Button(tools,text="Refresh",command=self.refresh);self.refresh_button.pack(side="left")
         self.verify_button=ttk.Button(tools,text="Verify selected",command=self.verify_selected);self.verify_button.pack(side="left",padx=8)
+        self.export_button=ttk.Button(tools,text="Export recorded CSV",command=self.export_selected);self.export_button.pack(side="left",padx=4)
         ttk.Label(tools,textvariable=self.status).pack(side="left",padx=8)
         self.details=tk.Text(self,height=9,wrap="word")
         self.details.pack(fill="both",padx=12,pady=8)
@@ -31,7 +32,7 @@ class HistoryWindow(tk.Toplevel):
     def _start(self,kind,func):
         if self.pending:return
         self.pending=True
-        self.refresh_button.config(state="disabled");self.verify_button.config(state="disabled")
+        self.refresh_button.config(state="disabled");self.verify_button.config(state="disabled");self.export_button.config(state="disabled")
         self.status.set("Reading local data…")
         def work():
             try:self.results.put((kind,func(),None))
@@ -43,7 +44,7 @@ class HistoryWindow(tk.Toplevel):
         except Empty:
             self.after(50,self._poll);return
         self.pending=False
-        self.refresh_button.config(state="normal");self.verify_button.config(state="normal")
+        self.refresh_button.config(state="normal");self.verify_button.config(state="normal");self.export_button.config(state="normal")
         if error:
             self.status.set("Read failed")
             self.details.delete("1.0","end");self.details.insert("end",error);return
@@ -54,14 +55,24 @@ class HistoryWindow(tk.Toplevel):
                 self.table.insert("","end",iid=str(i),text=row["name"],
                     values=(row["completion"],row.get("processed_frames"),row.get("events")))
             self.status.set(f"{len(self.rows)} sessions"+(" (scan limited)" if result["truncated"] else ""))
+        elif kind=="export":
+            self.status.set(f"Exported {len(result['events'])} candidate events (not confirmed meteors)")
         else:
             name,report=result
             self.details.delete("1.0","end")
             self.details.insert("end",f"Session: {name}\nIntegrity: {report['integrity']['status']}\n")
             for e in report["integrity"]["errors"]:self.details.insert("end",e+"\n")
             for e in report["events"]:
-                self.details.insert("end",f"{e['event_id']} | frame {e['trigger_frame']} | {e['frames']} images | {e['termination']}\n")
+                self.details.insert("end",f"{e['event_id']} | frame {e['trigger_frame']} | source frame {e['trigger_source_frame']} | media ms {e['trigger_media_position_ms']} | {e['frames']} images | {e['termination']}\n")
             self.status.set("Verification finished; not scientific authentication")
+    def export_selected(self):
+        selected=self.table.selection()
+        if not selected:return
+        name=self.rows[int(selected[0])]["name"]
+        output=filedialog.asksaveasfilename(parent=self,defaultextension=".csv",filetypes=[("CSV","*.csv")])
+        if not output:return
+        from .video_report import export_index
+        self._start("export",lambda:export_index(self.directory/name,output))
     def refresh(self):
         self._start("scan",lambda:scan_sessions(self.directory))
     def verify_selected(self):

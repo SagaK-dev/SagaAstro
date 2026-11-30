@@ -174,3 +174,21 @@ jobs:
             paced-policy-comparison.json
             paced-dense-cv1.json
           if-no-files-found: error
+
+  recorded-codec-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-video.txt
+      - name: Ensure FFmpeg and ffprobe for test fixture generation
+        run: command -v ffmpeg && command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: PYTHONPATH=. python tests/recorded_codec_smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorded-codec-report
+          path: recorded-codec-report.json
+          if-no-files-found: error
