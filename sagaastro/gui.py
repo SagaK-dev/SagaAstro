@@ -353,7 +353,8 @@ def run(db_path):
             messagebox.showinfo("Observation active","Stop observation and wait for finalization before closing settings.",parent=root)
             return
         from .photo_gui import PhotoWindow
-        if any(isinstance(w,PhotoWindow) and w.pending for w in root.winfo_children()):
+        from .photo_series_gui import PhotoSeriesWindow
+        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow)) and w.pending for w in root.winfo_children()):
             messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -385,6 +386,12 @@ def run(db_path):
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Photo",str(error),parent=root)
     ttk.Button(obs,text="Analyze photo",command=launch_photo).pack(side="left",padx=3)
+    def launch_series():
+        if not all(find_spec(x) for x in ("PIL","cv2","numpy")):
+            messagebox.showerror("Dependencies","Install requirements-photo.txt first.",parent=root);return
+        from .photo_series_gui import PhotoSeriesWindow
+        PhotoSeriesWindow(root)
+    ttk.Button(obs,text="Photo pair / stack",command=launch_series).pack(side="left",padx=3)
     from .history_gui import open_history
     ttk.Button(obs,text="Observation history",command=lambda:open_history(root)).pack(side="left",padx=3)
     policies=ttk.Frame(root);policies.pack(pady=4)

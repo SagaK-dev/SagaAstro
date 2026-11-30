@@ -49,3 +49,5 @@ WCS commit 5662bce run 46408623029 Ubuntu 214 discovered, 213 passed, one HEIF s
 Baseline 0b4b825 run 46409226200 completed 26/26. Native tiled photo extraction added with local thresholds and boundary flags, CI pending.
 
 Native tile run 46411357418 Ubuntu 221 discovered, 220 passed, optional HEIF skipped; native 16.8 MP and seam tests passed. Similarity association and aligned grayscale stack added; latest CI pending.
+
+Native tiled bc20efb run 46411357418 and similarity 05cee79 run 46411508919 completed 26/26 each. Pair/stack desktop window and rotated actual raster regression added; latest CI pending.

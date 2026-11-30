@@ -65,3 +65,5 @@ Automatic pair matching: `python -m sagaastro.photo_registration reference.png m
 
 ## Experimental aligned stack
 `python -m sagaastro.photo_stack a.png b.png c.png --output stack --method similarity` accepts 2–16 distinct ordinary native 8-bit images, each <=4 MP. Every moving frame aligns directly to the first (no chained drift), with tentative point associations and withheld residual gate; failure aborts before output. Unweighted grayscale mean, exact per-pixel contribution count as uint16 PNG, overlap and input/registration provenance. No exposure normalization, sigma clipping, calibrated photometry, HDR, or motion inference; moving features can be diluted. Verify with the same ordered source list and `--verify`. Native tiled candidate retention is bounded globally after each tile.
+
+Desktop Photo pair / stack: choose explicit reference, one comparison for pair or up to 15 for stack, output parent and translation/similarity. Worker runs off Tk event loop, displays positive difference or mean preview; closure blocked while active. All inputs local, source files unchanged. No calibrated motion or photometry.

@@ -70,3 +70,5 @@ f6f041f run 46400967518 22/22 (photo dependencies not explicitly installed). ee5
 0b4b825 run 46409226200 completed 26/26. Native tiled tests cover core ownership, seam, long-boundary rejection and generated 16.8 MP source; new CI pending.
 
 bc20efb run 46411357418 Ubuntu job 141822812974: 221 discovered, 220 passed, optional HEIF skip; native tile seam/large/boundary tests OK. Triangle similarity and stack regression tests added; new CI pending. No real sky validation.
+
+46411357418 and 46411508919 completed 26/26. Similarity Ubuntu combined 141823324461: 224 discovered, 223 passed, optional HEIF skip; reordered rotated/scaled point associations, ambiguity and budget tests passed. Actual raster rotation and pair/stack GUI smoke added; latest CI pending.

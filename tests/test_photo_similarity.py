@@ -27,3 +27,23 @@ class SimilarityTests(unittest.TestCase):
         a,b=self.fixture();a=a[:9]
         with self.assertRaisesRegex(ValueError,"ambiguous"):
             match_similarity(np.vstack((a,a+[300,0])),a,seed_sources=20)
+
+    @unittest.skipUnless(find_spec("cv2") and find_spec("PIL"),"photo dependencies absent")
+    def test_rotated_pixels_end_to_end(self):
+        import numpy as np,cv2,tempfile
+        from PIL import Image
+        from pathlib import Path
+        from sagaastro.photo_registration import compare_photos,verify_pair
+        a,b=self.fixture()
+        y,x=np.indices((256,256))
+        image=np.zeros((256,256),np.float32)
+        for px,py in a:image+=180*np.exp(-((x-px-25)**2+(y-py-25)**2)/5)
+        image=image.astype(np.uint8)
+        moving=cv2.warpAffine(image,cv2.getRotationMatrix2D((128,128),12,.95),(256,256))
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);Image.fromarray(image).save(root/"a.png");Image.fromarray(moving).save(root/"b.png")
+            r=compare_photos(root/"a.png",root/"b.png",None,root/"out",auto_method="similarity")
+            self.assertGreaterEqual(r["association"]["matched"],9)
+            self.assertEqual(r["registration"]["diagnostic"],"WITHHELD_RESIDUAL_GATE_PASS")
+            self.assertAlmostEqual(r["registration"]["scale"],1/.95,delta=.02)
+            self.assertEqual(verify_pair(root/"out",root/"a.png",root/"b.png")["status"],"CONSISTENT")
