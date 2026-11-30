@@ -130,7 +130,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-video.txt
-      - run: python -m sagaastro.archive_compare --width 1920 --height 1080 --frames 60 --repeats 2 --output archive-paired.json
+      - run: python -m sagaastro.archive_compare --width 1920 --height 1080 --frames 60 --repeats 2 --encode-workers 3 --output archive-paired.json
       - run: python -m sagaastro.archive_compare --width 640 --height 480 --frames 300 --repeats 2 --output archive-stress.json
       - uses: actions/upload-artifact@v4
         with:
@@ -154,4 +154,20 @@ jobs:
         with:
           name: paced-synthetic-resources
           path: paced-1080p.json
+          if-no-files-found: error
+
+  paced-policy-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-video.txt "psutil>=6,<9"
+      - run: python -m sagaastro.pace_compare --seconds 5 --repeats 2 --output paced-policy-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paced-policy-comparison
+          path: paced-policy-comparison.json
           if-no-files-found: error

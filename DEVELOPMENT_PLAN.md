@@ -49,3 +49,5 @@ P0 deferred archive: reduce idle encoding with a bounded decoded ring, compare s
 P0 acceptance: paired same-source archive equivalence and short repeated stress added; require identical semantic outputs when both rings have sufficient capacity. Real continuous camera soak, paced backlog and memory trend remain open.
 
 Paced synthetic 10-second CI and optional bounded process telemetry added. No real-time camera, actual sensor latency or leak proof. Next: longer hardware soak, native integrated UI, calibration and classification gates, dependency and release audit.
+
+P0: measure FIFO residence, bounded parallel trigger/pre-roll batches, compare explicit queue/encoder policies against serial. No automatic defaults change. Manual 10-minute synthetic soak definition added; do not claim execution before evidence. Next: improve sustained load if needed, independent optics and integrated GUI.

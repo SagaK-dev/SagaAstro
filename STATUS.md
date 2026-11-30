@@ -25,3 +25,5 @@ P0: exact optimized detector and paired measurements; M6 synthetic replay and in
 Windows timing correction 8296eed run 46389436397 completed 18/18. Opt-in deferred PNG archive and comparisons added; new CI pending.
 
 Deferred archive run 46390341485 replay job: 1080p dense 26.902 vs 35.489 FPS, sparse 28.350 vs 60.142 FPS; paired same-source run 46390514734 archive-equivalence job 141751502005: 14.825 vs 36.619 FPS, 61 records, 1 manifest, 6 PNG hashes identical; 300-frame stress 301 records, 5 manifests, 30 PNG hashes identical. Latest paced synthetic/resource tests pending. Real hardware soak remains NOT_RUN.
+
+Baseline 39f315b run 46391116411 paced trial 281/300, 19 queue drops, Ubuntu 168 tests OK; prior d9f0b7d run 46390905672 20/20, 167 tests, 300/300. New queue instrumentation, parallel batches, paired policy comparison and manual soak definition added; latest CI pending. Stable real-camera 30 FPS NOT_ESTABLISHED.

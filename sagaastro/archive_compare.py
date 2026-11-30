@@ -25,13 +25,14 @@ def semantic_records(root):
     events.sort(key=lambda m:m["trigger_frame"])
     return rows,events
 
-def compare_archive(*,width=640,height=480,frames=120,pattern="sparse",repeats=2):
+def compare_archive(*,width=640,height=480,frames=120,pattern="sparse",repeats=2,encode_workers=1):
     import cv2,numpy as np
     from .observe import observe
     from .verify import verify_session
     from statistics import median
     if any(type(v) is not int for v in (width,height,frames,repeats)) or not 32<=width<=1920 or not 32<=height<=1080 or width%2 or height%2 or not 16<=frames<=300 or not 1<=repeats<=3:
         raise ValueError("invalid benchmark limits")
+    if type(encode_workers) is not int or not 1<=encode_workers<=4:raise ValueError("invalid workers")
     if pattern not in ("sparse","dense","quiet"):raise ValueError("invalid pattern")
     with TemporaryDirectory() as d:
         root=Path(d);source=root/"source.avi"
@@ -56,7 +57,8 @@ def compare_archive(*,width=640,height=480,frames=120,pattern="sparse",repeats=2
             for mode in order:
                 target=root/f"{mode}-{repeat}"
                 t=perf_counter()
-                r=observe(source,target,pre=2,post=2,archive_policy=mode,session_bytes=256*1024*1024)
+                r=observe(source,target,pre=2,post=2,archive_policy=mode,session_bytes=256*1024*1024,
+                          encode_workers=encode_workers if mode=="deferred" else 1)
                 elapsed=perf_counter()-t
                 verification=verify_session(target)
                 if verification["status"]!="CONSISTENT" or r["processed_frames"]!=frames or r["source_sha256_at_end"]!=source_hash or r["source_integrity"]!="ENDPOINT_HASH_MATCH":
@@ -77,7 +79,7 @@ def compare_archive(*,width=640,height=480,frames=120,pattern="sparse",repeats=2
                            png_bytes=rows[0]["archive"]["png_bytes"],events=rows[0]["events"],
                            verified_pngs=rows[0]["verified_pngs"]) for mode,rows in reports.items()}
         return dict(format_version=1,source="SYNTHETIC_MJPG_SINGLE_INPUT",source_sha256=source_hash,
-                    width=width,height=height,frames=frames,pattern=pattern,repeats=repeats,
+                    width=width,height=height,frames=frames,pattern=pattern,repeats=repeats,deferred_encode_workers=encode_workers,
                     equal_analysis_records=len(baseline[0]),equal_event_manifests=len(baseline[1]),
                     equal_png_hashes=sum(len(m["frames"]) for m in baseline[1]),
                     comparison="EXACT_EXCEPT_HOST_CLOCKS_METADATA_AND_EVENT_UUID",
@@ -92,8 +94,9 @@ def main():
     p.add_argument("--frames",type=int,default=120);p.add_argument("--repeats",type=int,default=2)
     p.add_argument("--pattern",choices=("sparse","dense","quiet"),default="sparse")
     p.add_argument("--output",type=Path)
+    p.add_argument("--encode-workers",type=int,default=1)
     a=p.parse_args()
-    r=compare_archive(width=a.width,height=a.height,frames=a.frames,pattern=a.pattern,repeats=a.repeats)
+    r=compare_archive(width=a.width,height=a.height,frames=a.frames,pattern=a.pattern,repeats=a.repeats,encode_workers=a.encode_workers)
     if a.output:write_json(a.output,r)
     print(json.dumps(r,indent=2,allow_nan=False))
 
