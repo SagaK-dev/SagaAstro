@@ -9,17 +9,18 @@ SUFFIXES={".jpg":"JPEG",".jpeg":"JPEG",".png":"PNG",".tif":"TIFF",".tiff":"TIFF"
 MAX_BYTES=64*1024*1024
 MAX_PIXELS=16_000_000
 
-def load_photo(path,*,black=None,white=None,analysis_max_pixels=None):
+def load_photo(path,*,black=None,white=None,analysis_max_pixels=None,native_large=False):
+    if type(native_large) is not bool or (native_large and analysis_max_pixels is not None):raise ValueError('choose native tiled or resized analysis')
     from .photo_scale import validate_limit,resize_analysis,MAX_SOURCE_PIXELS
     validate_limit(analysis_max_pixels)
     p=Path(path)
     if p.suffix.lower() in (".heic",".heif"):
         from .heif_photo import load_heif
-        if analysis_max_pixels is not None:raise ValueError('explicit resize not supported for HEIF yet')
+        if native_large or analysis_max_pixels is not None:raise ValueError('explicit resize/tile not supported for HEIF yet')
         return load_heif(p,black=black,white=white)
     if p.suffix.lower() in (".fit",".fits",".fts"):
         from .fits_photo import load_fits
-        if analysis_max_pixels is not None:raise ValueError('explicit resize not supported for FITS yet')
+        if native_large or analysis_max_pixels is not None:raise ValueError('explicit resize/tile not supported for FITS yet')
         return load_fits(p,black=black,white=white)
     from PIL import Image
     import PIL,numpy as np,cv2
@@ -30,7 +31,7 @@ def load_photo(path,*,black=None,white=None,analysis_max_pixels=None):
     with Image.open(BytesIO(raw)) as img:
         if img.format!=SUFFIXES[p.suffix.lower()]:raise ValueError("photo suffix/codec mismatch")
         w,h=img.size
-        maximum=MAX_SOURCE_PIXELS if analysis_max_pixels is not None else MAX_PIXELS
+        maximum=MAX_SOURCE_PIXELS if native_large or analysis_max_pixels is not None else MAX_PIXELS
         if not 1<=w*h<=maximum or min(w,h)<1 or max(w,h)>20000:raise ValueError('photo exceeds source dimensions limit')
         if getattr(img,"n_frames",1)!=1:raise ValueError("multi-image/animated input unsupported")
         # Pillow may apply TIFF orientation internally. Refuse nonidentity

@@ -20,15 +20,24 @@ def render(image,points,streaks):
     cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
     return out
 
-def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None):
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None,tile_size=None):
+    if tile_size is not None and (analysis_max_pixels is not None or any(p is not None for p in (catalog_path,manifest_path,model_path))):
+        raise ValueError('tiled analysis is pixel-only and cannot be combined with resize or catalog fitting')
     import cv2
     from .config import validate
     from .plate import digest_json
     time=explicit_utc(utc)
-    image,meta=load_photo(source,black=black,white=white,analysis_max_pixels=analysis_max_pixels)
-    points=extract_sources(image,min_delta=point_delta)
-    rows=[asdict(s) for s in points.pop("sources")]
-    streaks=extract_streaks(image,min_delta=line_delta)
+    image,meta=load_photo(source,black=black,white=white,analysis_max_pixels=analysis_max_pixels,native_large=tile_size is not None)
+    tiled=None
+    if tile_size is not None:
+        from .photo_tiles import extract_tiled
+        rows,lines,tiled=extract_tiled(image,tile_size=tile_size,point_delta=point_delta,line_delta=line_delta)
+        points=dict(status='TILED_POINT_CANDIDATES',truncated=tiled['truncated'])
+        streaks=dict(status='TILED_LINE_CANDIDATES',candidates=lines,truncated=tiled['truncated'])
+    else:
+        points=extract_sources(image,min_delta=point_delta)
+        rows=[asdict(s) for s in points.pop("sources")]
+        streaks=extract_streaks(image,min_delta=line_delta)
     from .photo_scale import resize_analysis,annotate_source_coordinates
     geometry=meta.get("analysis_geometry")
     if geometry is None:_,geometry=resize_analysis(image,None)
@@ -45,7 +54,15 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
         from .photo_sky import identify
         astronomy=identify(image,meta,snapshot,time,catalog_path,manifest_path,model_path,gaia=gaia,allow_prediction=allow_prediction)
     elif gaia or allow_prediction:raise ValueError("astronomy options require catalog/model")
-    overlay=render(image,rows,streaks["candidates"])
+    overlay_geometry=geometry
+    if tiled is not None:
+        preview,overlay_geometry=resize_analysis(image,2_000_000)
+        sx,sy=overlay_geometry["scale_x"],overlay_geometry["scale_y"]
+        def preview_xy(p):return [(p[0]+.5)/sx-.5,(p[1]+.5)/sy-.5]
+        display_points=[dict(p,x=preview_xy((p["x"],p["y"]))[0],y=preview_xy((p["x"],p["y"]))[1]) for p in rows]
+        display_lines=[dict(s,axis_endpoints_xy=[preview_xy(p) for p in s["axis_endpoints_xy"]]) for s in streaks["candidates"]]
+        overlay=render(preview,display_points,display_lines)
+    else:overlay=render(image,rows,streaks["candidates"])
     ok,data=cv2.imencode(".png",overlay)
     if not ok:raise OSError("overlay encoding failed")
     png=data.tobytes()
@@ -67,8 +84,8 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
     report=dict(format_version=1,input_kind="STILL_PHOTO",source=meta,profile_context=context,
                 utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
                 point_sources=rows,point_extraction=points,linear_features=streaks,
-                analysis_geometry=geometry,
-                parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels),
+                analysis_geometry=geometry,tiled_analysis=tiled,overlay_geometry=overlay_geometry,
+                parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels,tile_size=tile_size),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
                 astronomy=astronomy,sky_overlay=sky_overlay,wcs_coordinates=wcs_coordinates,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
@@ -110,6 +127,7 @@ def main():
     p.add_argument("destination",type=Path)
     p.add_argument("--utc");p.add_argument("--black",type=float);p.add_argument("--white",type=float)
     p.add_argument("--analysis-max-pixels",type=int,help="opt-in resize for 8-bit photos; source cap 48 MP")
+    p.add_argument("--tile-size",type=int,help="native tiled pixel-only extraction (256–2048)")
     p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
     for name in ("catalog","manifest","model"):p.add_argument("--"+name,type=Path)
@@ -123,7 +141,7 @@ def main():
         from .observe import profile_snapshot
         r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
                         snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None,
-                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels)
+                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels,tile_size=a.tile_size)
         print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
         return 0
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")

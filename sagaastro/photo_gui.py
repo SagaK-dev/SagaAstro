@@ -25,6 +25,8 @@ class PhotoWindow(tk.Toplevel):
         for label,value in (("16-bit/FITS black",self.black),("white",self.white)):
             ttk.Label(frame,text=label).pack(side="left")
             ttk.Entry(frame,textvariable=value,width=10).pack(side="left",padx=4)
+        self.tiles=tk.BooleanVar(value=False)
+        ttk.Checkbutton(self,text='Native tiled analysis (local thresholds; up to 48 MP)',variable=self.tiles).pack()
         self.resize=tk.BooleanVar(value=False)
         ttk.Checkbutton(self,text="Large 8-bit photo: reduce analysis to <= 16 MP (pixel-only if resized)",variable=self.resize).pack()
         self.button=ttk.Button(self,text="Analyze photo",command=self.start);self.button.pack(pady=4)
@@ -51,12 +53,15 @@ class PhotoWindow(tk.Toplevel):
             black=float(self.black.get()) if self.black.get().strip() else None
             white=float(self.white.get()) if self.white.get().strip() else None
         except (OSError,ValueError) as e:messagebox.showerror("Photo settings",str(e),parent=self);return
+        if self.tiles.get() and self.resize.get():
+            messagebox.showerror('Photo settings','Choose tiled or resized analysis, not both.',parent=self);return
+        tile=1024 if self.tiles.get() else None
         limit=16_000_000 if self.resize.get() else None
         self.pending=True;self.button.configure(state="disabled");self.status.set("Analyzing local photo…")
         def work():
             try:
                 from .photo import analyze_photo,verify_photo
-                r=analyze_photo(source,target,utc=utc,black=black,white=white,snapshot=self.snapshot,analysis_max_pixels=limit)
+                r=analyze_photo(source,target,utc=utc,black=black,white=white,snapshot=self.snapshot,analysis_max_pixels=limit,tile_size=tile)
                 check=verify_photo(target,source)
                 self.result.put((target,r,check,None))
             except Exception as e:self.result.put((None,None,None,str(e)))

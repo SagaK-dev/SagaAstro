@@ -66,3 +66,5 @@ f6f041f run 46400967518 22/22 (photo dependencies not explicitly installed). ee5
 0390834 run 46408496273 Ubuntu combined 141812941419: 212 discovered, 211 passed, optional HEIF skip. WCS reference-pixel test and photo pair translation/holdout/difference tests added; latest CI pending.
 
 5662bce run 46408623029 Ubuntu combined 141813368290 214 discovered, 213 passed, optional HEIF skip; WCS known reference and unsupported tests OK. Automatic photo association and ambiguity/tamper regressions added, latest CI pending.
+
+0b4b825 run 46409226200 completed 26/26. Native tiled tests cover core ownership, seam, long-boundary rejection and generated 16.8 MP source; new CI pending.
