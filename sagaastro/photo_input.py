@@ -10,9 +10,12 @@ MAX_BYTES=64*1024*1024
 MAX_PIXELS=16_000_000
 
 def load_photo(path,*,black=None,white=None):
+    p=Path(path)
+    if p.suffix.lower() in (".fit",".fits",".fts"):
+        from .fits_photo import load_fits
+        return load_fits(p,black=black,white=white)
     from PIL import Image
     import PIL,numpy as np,cv2
-    p=Path(path)
     if p.suffix.lower() not in SUFFIXES or not p.is_file():
         raise ValueError("unsupported or missing local photo")
     with p.open("rb") as f:raw=f.read(MAX_BYTES+1)

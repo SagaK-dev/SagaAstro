@@ -352,6 +352,9 @@ def run(db_path):
         if child is not None and child.poll() is None:
             messagebox.showinfo("Observation active","Stop observation and wait for finalization before closing settings.",parent=root)
             return
+        from .photo_gui import PhotoWindow
+        if any(isinstance(w,PhotoWindow) and w.pending for w in root.winfo_children()):
+            messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
 
@@ -376,8 +379,11 @@ def run(db_path):
         from .photo_gui import PhotoWindow
         from .observe import profile_snapshot
         pid=selected()
-        snapshot=profile_snapshot(store.path,pid,store.get(pid)["revision"]) if pid else None
-        PhotoWindow(root,snapshot)
+        try:
+            snapshot=profile_snapshot(store.path,pid,store.get(pid)["revision"]) if pid else None
+            PhotoWindow(root,snapshot)
+        except (OSError,ValueError,KeyError,sqlite3.Error) as error:
+            messagebox.showerror("Photo",str(error),parent=root)
     ttk.Button(obs,text="Analyze photo",command=launch_photo).pack(side="left",padx=3)
     from .history_gui import open_history
     ttk.Button(obs,text="Observation history",command=lambda:open_history(root)).pack(side="left",padx=3)

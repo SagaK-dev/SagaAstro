@@ -11,6 +11,9 @@ from .config import validate
 
 def identify(image,meta,snapshot,utc,catalog_path,manifest_path,model_path,*,gaia=False,allow_prediction=False):
     cfg=validate(snapshot["config"])
+    for key,actual in (("width_px",image.shape[1]),("height_px",image.shape[0])):
+        if cfg["camera"][key] is not None and cfg["camera"][key]!=actual:
+            raise ValueError("photo dimensions differ from profile")
     site=cfg["site"]
     if any(site[k] is None for k in ("latitude_deg","longitude_deg","elevation_m")):
         raise ValueError("explicit profile site required")

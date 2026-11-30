@@ -19,7 +19,7 @@ def main():
         exe=env/("Scripts/python.exe" if sys.platform=="win32" else "bin/python")
         subprocess.run([str(exe),"-m","pip","install","--no-deps",str(wheel)],check=True,cwd=work)
         subprocess.run([str(exe),"-c","import sagaastro; from sagaastro.config import defaults,validate; validate(defaults()); print(sagaastro.__file__)"],check=True,cwd=work)
-        for module in ("sagaastro","sagaastro.observe","sagaastro.verify","sagaastro.sky","sagaastro.history"):
+        for module in ("sagaastro","sagaastro.observe","sagaastro.verify","sagaastro.sky","sagaastro.history","sagaastro.photo"):
             subprocess.run([str(exe),"-m",module,"--help"],check=True,cwd=work)
         entry=env/("Scripts/sagaastro-verify.exe" if sys.platform=="win32" else "bin/sagaastro-verify")
         subprocess.run([str(entry),"--help"],check=True,cwd=work)
