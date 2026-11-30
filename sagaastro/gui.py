@@ -272,8 +272,9 @@ def run(db_path):
     dashboard_window=None
     active_dashboard=False
     progress_value=tk.DoubleVar(value=0)
-    def stop_active():
+    def stop_active(expected_child=None,expected_session=None):
         if child is None or child.poll() is not None:return
+        if expected_child is not None and (child is not expected_child or active_session!=expected_session):return
         from .progress import request_stop
         try:
             request_stop(active_session)
@@ -357,10 +358,11 @@ def run(db_path):
         except (OSError,ValueError,KeyError,sqlite3.Error) as error:
             messagebox.showerror("Start failed",str(error),parent=root)
             return
+        if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.close()
+        dashboard_window=None
         if dashboard:
             from .dashboard_gui import DashboardWindow
-            if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.close()
-            dashboard_window=DashboardWindow(root,active_session,child,stop_active)
+            dashboard_window=DashboardWindow(root,active_session,child,lambda c=child,s=active_session:stop_active(c,s))
         progress_value.set(0)
         stop_button.configure(state="normal")
         state.set("Opening/hashing local input…")
@@ -439,7 +441,7 @@ def run(db_path):
         if dashboard_window is not None and dashboard_window.winfo_exists():dashboard_window.lift();return
         if not active_dashboard:return
         from .dashboard_gui import DashboardWindow
-        dashboard_window=DashboardWindow(root,active_session,child,stop_active)
+        dashboard_window=DashboardWindow(root,active_session,child,lambda c=child,s=active_session:stop_active(c,s))
     ttk.Button(dashboard_options,text="Show dashboard",command=show_dashboard).pack(side="left",padx=4)
     video_tools=ttk.Frame(root);video_tools.pack(pady=4)
     ttk.Label(video_tools,text="Recorded decoder:").pack(side="left")

@@ -110,3 +110,5 @@ Dashboard tests cover latest-only replacement, bounded JPEG, immutable input, ni
 Dashboard GUI smoke covers real local child process, 60-frame generated video, final preview/status and session verification. New CI pending; no physical camera or native display evidence.
 
 46426478961 Ubuntu 141874648938 preview tests passed, 254 discovered/252 passed/2 skips. 46426750612 Ubuntu 141875558520 255 discovered/253 passed/2 skips; GUI 141875558491 DASHBOARD_GUI_SMOKE_PASS (60 frames). Added cooperative stop test and alternating paired synthetic 1080p30 dashboard benchmark, pending CI. No real hardware validation.
+
+46427167684 Ubuntu 141877009145 256 discovered/254 passed/2 optional skips, cooperative stop and preview finalization passed. GUI 141877008918 DASHBOARD_GUI_SMOKE_PASS; benchmark 141877008949 4/4 paced synthetic gate passes, artifact 15382950628 SHA256 7320612ea886255b3ef7cfc605a34167ec0a5b400d644281c52032ad4bb9720f verified. No hardware or native GUI performance claim. Final stop binding hardening pending CI.

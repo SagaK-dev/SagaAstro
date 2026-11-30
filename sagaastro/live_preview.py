@@ -42,7 +42,7 @@ class PreviewPublisher:
         try:
             import psutil
             self.process=psutil.Process()
-        except (ImportError,OSError):pass
+        except Exception:pass  # optional resource sampler must not block preview
         self.thread=Thread(target=self._run,daemon=True,name="sagaastro-preview")
         self.thread.start()
     def offer(self,image,row,telemetry):

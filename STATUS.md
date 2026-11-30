@@ -89,3 +89,5 @@ Named GUI b47b433 run 46424948420 Ubuntu astronomy 250 discovered/248 passed/2 o
 Dashboard GUI integration, cooperative stop and virtual-display recorded child smoke added; latest CI pending.
 
 ef69370 run 46426478961 Ubuntu astronomy 254 discovered/252 passed/2 optional skips; preview parity passed. 1d064b8 run 46426750612 Ubuntu astronomy 255 discovered/253 passed/2 skips and dashboard GUI smoke success. Added optional RSS, active-session policy, cooperative stop regression and paired 1080p paced preview benchmark; latest CI pending.
+
+5a2b355 run 46427167684 Ubuntu astronomy 256 discovered, 254 passed, 2 optional skips; cooperative stop, dashboard GUI and paired 1080p30 benchmark passed. Four trials 150/150 each, zero host capture drops; artifact 15382950628. Added active-child stop binding and optional resource sampler failure isolation; newest CI pending.
