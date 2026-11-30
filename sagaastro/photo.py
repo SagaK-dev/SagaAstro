@@ -33,6 +33,10 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
     geometry=meta.get("analysis_geometry")
     if geometry is None:_,geometry=resize_analysis(image,None)
     annotate_source_coordinates(rows,streaks["candidates"],geometry)
+    wcs_coordinates=None
+    if meta["format"]=="FITS":
+        from .fits_wcs import annotate
+        wcs_coordinates=annotate(meta["wcs"],rows,streaks["candidates"],meta["width"],meta["height"])
     astronomy=None
     if any(p is not None for p in (catalog_path,manifest_path,model_path)):
         if not all(p is not None for p in (catalog_path,manifest_path,model_path,snapshot,time)):
@@ -66,7 +70,7 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
                 analysis_geometry=geometry,
                 parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
-                astronomy=astronomy,sky_overlay=sky_overlay,
+                astronomy=astronomy,sky_overlay=sky_overlay,wcs_coordinates=wcs_coordinates,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
                 shower_membership="NOT_ESTABLISHED",calibration_state="NOT_ESTABLISHED",
                 scientific_validity="NOT_ESTABLISHED")

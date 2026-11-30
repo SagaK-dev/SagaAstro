@@ -45,6 +45,8 @@ def load_fits(path,*,black=None,white=None):
             if isinstance(v,str):return v[:128]
             if type(v) in (int,float) and isfinite(v):return v
             return None
+        from .fits_wcs import inspect_header
+        wcs=inspect_header(h)
         meta=dict(source_name=p.name,sha256=sha256(raw).hexdigest(),encoded_bytes=len(raw),
                   format="FITS",mode="PRIMARY_2D",width=w,height=hgt,exif=None,
                   fits_header={k:safe(k) for k in ("DATE-OBS","DATE-END","TIMESYS","EXPTIME","BUNIT","FILTER")},
@@ -52,6 +54,6 @@ def load_fits(path,*,black=None,white=None):
                   conversion=dict(source_bitpix=bitpix,analysis_bits=8,method="FITS_BSCALE_BZERO_EXPLICIT_LINEAR_CLIP",
                                   bscale=scale,bzero=zero,black=black,white=white,
                                   clipped_low=int((physical<black).sum()),clipped_high=int((physical>white).sum())),
-                  pixel_frame="FITS_ARRAY_ROW_ZERO_UNFLIPPED",wcs_status="NOT_MODELED",
+                  pixel_frame="FITS_ARRAY_ROW_ZERO_UNFLIPPED",wcs_status=wcs["status"],wcs=wcs,
                   astropy=astropy.__version__,opencv=cv2.__version__,photometry="NOT_ESTABLISHED")
     return image,meta

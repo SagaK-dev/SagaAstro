@@ -49,3 +49,6 @@ Install `python -m pip install '.[heif]'` in addition to the normal dependencies
 
 ## Large 8-bit photos (opt-in)
 `--analysis-max-pixels 16000000` allows up to 48 million source pixels (64 MiB encoded, maximum side 20000), then downsamples with INTER_AREA. Only 8-bit grayscale/RGB common formats; FITS/HEIF resizing and large 16-bit inputs refused. Full source decode still occurs; this is not a total memory bound. All thresholds, widths, lengths and overlays remain analysis-raster units. Explicit source_xy/endpoint coordinates map pixel centers using (x+0.5)*source_width/analysis_width-0.5 (independent y scale). Small/faint features may disappear. Catalog fitting disabled when resized. Original not modified. GUI checkbox and batch CLI available.
+
+## Restricted FITS WCS
+Undistorted RA---TAN / DEC--TAN celestial headers (ICRS/FK5/FK4) are interpreted with Astropy, converted to ICRS for detected points and unordered line endpoints. FITS array zero-based coordinates are used with no vertical flip. Numerical round-trip is not an accuracy test. Unsupported or warning-producing headers return a status without coordinates; no SIP/table distortion or other projection support. WCS is supplied metadata, not an independently solved plate; coordinates remain HEADER_DERIVED_UNVERIFIED. No time/motion inference.
