@@ -7,7 +7,13 @@ from time import monotonic,perf_counter
 
 class CaptureWorker:
     def __init__(self, factory, *, capacity=4, live=False, timeout=5,
-                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5,readonly_frames=False):
+                 max_frame_bytes=32*1024*1024,reconnect_attempts=0,reconnect_delay=.5,readonly_frames=False,skip_frames=0,read_limit=None,inspect_properties=False):
+        if type(skip_frames) is not int or skip_frames<0 or (read_limit is not None and (type(read_limit) is not int or read_limit<1)) or (live and (skip_frames or read_limit is not None)):
+            raise ValueError('invalid recorded frame range')
+        self.skip_frames,self.read_limit=skip_frames,read_limit
+        self.skipped_frames=0
+        self.inspect_properties=inspect_properties
+        self.source_properties=None
         if type(readonly_frames) is not bool:raise ValueError('invalid ownership policy')
         self.readonly_frames=readonly_frames
         if type(capacity) is not int or not 1<=capacity<=32:
@@ -36,13 +42,19 @@ class CaptureWorker:
             while not self.stop.is_set():
                 try:
                     with self.factory() as source:
+                        if self.inspect_properties:self.source_properties=source.reported_properties()
                         while not self.stop.is_set():
+                            if self.read_limit is not None and self.read_count>=self.read_limit:
+                                self.reason='REQUESTED_RANGE_END';return
                             start=perf_counter()
                             frame=source.read()
                             self.read_seconds+=perf_counter()-start
                             if frame is None:
                                 self.reason="EOF_OR_DECODE_FAILURE"
                                 return
+                            if self.skipped_frames<self.skip_frames:
+                                self.skipped_frames+=1
+                                continue
                             index=self.read_count
                             self.read_count+=1
                             if self.stop.is_set():
@@ -90,6 +102,7 @@ class CaptureWorker:
 
     def __iter__(self):
         deadline=monotonic()+self.timeout
+        skipped=self.skipped_frames
         while True:
             try:
                 frame=self.queue.get(timeout=.05)
@@ -101,6 +114,9 @@ class CaptureWorker:
                     if self.error is not None:
                         raise RuntimeError("capture worker failed") from self.error
                     return
+                if self.skipped_frames!=skipped:
+                    skipped=self.skipped_frames
+                    deadline=monotonic()+self.timeout
                 if monotonic()>=deadline:
                     raise TimeoutError("capture worker stalled")
                 continue
@@ -117,7 +133,7 @@ class CaptureWorker:
         return False
 
     def stats(self):
-        return dict(read_count=self.read_count,enqueued=self.enqueued,
+        return dict(read_count=self.read_count,source_frames_skipped=self.skipped_frames,source_properties=self.source_properties,enqueued=self.enqueued,
                     queue_drops=self.dropped,stop_discards=self.stop_discards,
                     unconsumed=self.queue.qsize(),termination=self.reason,
                     reconnect_attempts_used=self.reconnects,read_seconds=self.read_seconds,

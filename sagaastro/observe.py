@@ -34,7 +34,11 @@ def profile_snapshot(db_path,profile_id,revision=None):
 def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post=5,
             queue_capacity=4,session_bytes=512*1024*1024,capture_factory=None,
             reconnect_attempts=0,png_compression=None,archive_policy="eager",ring_bytes=32*1024*1024,
-            archive_queue_capacity=2,encode_workers=1):
+            archive_queue_capacity=2,encode_workers=1,start_frame=0,end_frame=None):
+    from .video_input import frame_range,video_path
+    frame_range(start_frame,end_frame)
+    if (type(source) is int or capture_factory is not None) and (start_frame or end_frame is not None):
+        raise ValueError('frame ranges require a real recorded file')
     validate_compression(png_compression)
     if type(archive_queue_capacity) is not int or not 1<=archive_queue_capacity<=16 or type(encode_workers) is not int or not 1<=encode_workers<=4 or (archive_policy=='eager' and encode_workers!=1):
         raise ValueError('invalid archive queue or encoding policy')
@@ -64,8 +68,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
     live=type(source) is int
     source_hash=None
     if not live and capture_factory is None:
-        path=Path(source).resolve(strict=True)
-        if not path.is_file(): raise ValueError("source must be a regular file")
+        path=video_path(source)
         with path.open("rb") as f:
             source_hash=hashlib.file_digest(f,"sha256").hexdigest()
         source=path
@@ -78,14 +81,17 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
         recorder=DeferredRecorder(root/"events",encoder=encode,pre=pre,post=post,ring_bytes=ring_bytes,session_bytes=session_bytes,encode_workers=encode_workers)
     else:
         recorder=EventRecorder(root/"events",pre=pre,post=post,ring_bytes=ring_bytes,session_bytes=session_bytes)
+    recorded=not live and capture_factory is None
+    requested_count=end_frame-start_frame if end_frame is not None else None
+    if recorded and limit is not None:requested_count=min(requested_count,limit) if requested_count is not None else limit
     worker=CaptureWorker(capture_factory or (lambda:LocalCapture(source)),
-                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts,readonly_frames=True)
+                         capacity=queue_capacity,live=live,reconnect_attempts=reconnect_attempts,readonly_frames=True,skip_frames=start_frame,read_limit=requested_count if recorded else None,inspect_properties=recorded)
     archive=ArchiveWorker(recorder,encode,capacity=archive_queue_capacity)
     timing=TimingMonitor()
     write_json(root/"session.json",dict(format_version=1,created_utc=utc_now(),
         software_version=__version__,git_sha=None,opencv=cv.__version__,numpy=np.__version__,
         source_kind="injected_test_source" if capture_factory else ("camera" if live else "recorded"),
-        source_sha256_at_start=source_hash,source_integrity_during_run="NOT_ESTABLISHED",
+        source_sha256_at_start=source_hash,recorded_input=(dict(name=source.name,start_frame=start_frame,end_frame_exclusive=end_frame,max_frames=limit,range_method="SEQUENTIAL_DECODE_NO_SEEK") if recorded else None),source_integrity_during_run="NOT_ESTABLISHED",
         profile_snapshot=snapshot,applied_profile_fields=["detection.background_threshold",
         "targets.meteors","storage.raw_video","storage.max_mb"],
         effective_parameters=dict(detector_algorithm=DETECTOR_ALGORITHM,history=5,min_delta=detector.min_delta,sigma=6,
@@ -114,7 +120,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                     linking=tracker.step(frame.index,detection.blobs,discontinuity=gap)
                     tracking_seconds+=perf_counter()-t
                     quality=timing.sample(frame)
-                    row=dict(type="frame",index=frame.index,arrival_utc=frame.arrival_utc,
+                    row=dict(type="frame",index=frame.index,source_frame_index=frame.source_frame_index,arrival_utc=frame.arrival_utc,
                              arrival_monotonic_ns=frame.arrival_monotonic_ns,
                              media_position_ms=frame.media_position_ms,exposure_utc=None,
                              timing_status=frame.timing_status,discontinuity=gap,
@@ -124,7 +130,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                     log.write(json.dumps(row,allow_nan=False)+"\n")
                     log_seconds+=perf_counter()-t
                     archive.submit(frame.index,frame.image,
-                        dict(arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
+                        dict(source_frame_index=frame.source_frame_index,arrival_utc=frame.arrival_utc,media_position_ms=frame.media_position_ms,
                              timing_status=frame.timing_status,generation=frame.generation,time_quality=quality),
                         bool(detection.blobs),discontinuity=gap,_owned_readonly=True)
                     count+=1
@@ -145,7 +151,7 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
                         reason="FRAME_LIMIT"
                         break
                 else:
-                    reason="EOF_OR_DECODE_FAILURE"
+                    reason="REQUESTED_RANGE_END" if worker.reason=="REQUESTED_RANGE_END" else "EOF_OR_DECODE_FAILURE"
             # Do not hide a producer failure merely because consumer hit its limit.
             if worker.error is not None: raise RuntimeError("capture worker failed") from worker.error
             log.write(json.dumps(dict(type="final_tracks",tracks=tracker.finish()),allow_nan=False)+"\n")
@@ -167,7 +173,14 @@ def observe(source,directory,*,snapshot=None,preview=False,limit=None,pre=5,post
             source_integrity="ENDPOINT_HASH_MATCH" if final_hash==source_hash else "ENDPOINT_HASH_MISMATCH"
         except OSError:
             source_integrity="FINAL_HASH_UNAVAILABLE"
-    summary=dict(source_sha256_at_end=final_hash,source_integrity=source_integrity,termination=reason,processed_frames=count,pixel_components=components,
+    range_report=None
+    if recorded:
+        range_report=dict(start_frame=start_frame,end_frame_exclusive=end_frame,requested_count=requested_count,
+            first_source_frame=start_frame if count else None,last_source_frame=start_frame+count-1 if count else None,
+            skipped_frames=worker.skipped_frames,decoded_range_count=count,
+            status=('REQUESTED_COUNT_PROCESSED' if requested_count is not None and count==requested_count else 'USER_STOPPED' if reason=='USER_STOP' else 'REQUESTED_COUNT_NOT_REACHED' if requested_count is not None or worker.skipped_frames<start_frame or count==0 else 'EOF_OR_DECODE_FAILURE_UNRESOLVED'),
+            timestamp_basis='BACKEND_MEDIA_POSITION_UNVERIFIED',capture_utc=None)
+    summary=dict(recorded_range=range_report,source_sha256_at_end=final_hash,source_integrity=source_integrity,termination=reason,processed_frames=count,pixel_components=components,
         host_processing_fps=count/elapsed if elapsed>0 else None,
         stage_wall_seconds=dict(detector=detector_seconds,tracking=tracking_seconds,frame_log=log_seconds),
         capture=worker.stats(),archive=archive.stats(),device_losses="NOT_ESTABLISHED",
@@ -186,6 +199,8 @@ def main():
     parser.add_argument("--revision",type=int,help="exact stored profile revision")
     parser.add_argument("--preview",action="store_true")
     parser.add_argument("--max-frames",type=int)
+    parser.add_argument("--start-frame",type=int,default=0,help="zero-based decoded source index")
+    parser.add_argument("--end-frame",type=int,help="exclusive decoded source index")
     parser.add_argument("--reconnect-attempts",type=int,default=0,help="opt-in live camera reopen attempts")
     parser.add_argument("--png-compression",type=int,choices=range(10),help="lossless PNG level; default uses OpenCV default")
     parser.add_argument("--archive-policy",choices=("eager","deferred"),default="eager")
@@ -205,7 +220,7 @@ def main():
             result=observe(args.file if args.file is not None else args.camera,args.session,
             snapshot=profile_snapshot(args.db,args.profile,args.revision),preview=args.preview,limit=args.max_frames,
             pre=args.pre_frames,post=args.post_frames,reconnect_attempts=args.reconnect_attempts,png_compression=args.png_compression,archive_policy=args.archive_policy,ring_bytes=args.ring_mb*1024*1024,queue_capacity=args.capture_queue,
-            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers)
+            archive_queue_capacity=args.archive_queue,encode_workers=args.encode_workers,start_frame=args.start_frame,end_frame=args.end_frame)
         if monitor is not None:
             write_json(args.session/"resources.json",monitor.report())
     except (OSError,ValueError,RuntimeError,KeyError) as error:

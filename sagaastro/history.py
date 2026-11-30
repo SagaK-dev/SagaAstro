@@ -79,7 +79,9 @@ def reanalyze(source_session,video,destination,*,min_delta=None,limit=None):
     for name in ("session.json","summary.json","analysis.jsonl"):
         with (root/name).open("rb") as f:original_hashes[name]=file_digest(f,"sha256").hexdigest()
     params=session["effective_parameters"]
-    result=observe(video,destination,snapshot=snapshot,limit=limit,
+    recorded=session.get("recorded_input") or {}
+    if limit is None:limit=recorded.get("max_frames")
+    result=observe(video,destination,snapshot=snapshot,limit=limit,start_frame=recorded.get("start_frame",0),end_frame=recorded.get("end_frame_exclusive"),
                    pre=params["pre_frames"],post=params["post_frames"],
                    queue_capacity=params["queue_capacity"],session_bytes=params["session_png_bytes_limit"],png_compression=params.get("png_compression"),
                    archive_policy=params.get("archive_policy","eager"),ring_bytes=params.get("ring_bytes",32*1024*1024),
@@ -88,7 +90,7 @@ def reanalyze(source_session,video,destination,*,min_delta=None,limit=None):
     same_input=new["source_sha256_at_start"]==expected and result["source_integrity"]=="ENDPOINT_HASH_MATCH"
     write_json(destination/"reanalysis.json",dict(format_version=1,parent_hashes=original_hashes,
         expected_source_sha256=expected,source_comparison="ENDPOINT_HASH_MATCH" if same_input else "MISMATCH_OR_UNKNOWN",
-        overrides=snapshot["analysis_overrides"],requested_frame_limit=limit,
+        overrides=snapshot["analysis_overrides"],requested_frame_limit=limit,recorded_range=result.get('recorded_range'),
         scientific_validity="NOT_ESTABLISHED"))
     if not same_input:raise ValueError("reanalysis source mismatch")
     return result

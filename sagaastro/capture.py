@@ -16,6 +16,7 @@ class Frame:
     exposure_utc: None = None
     timing_status: str = "NOT_ESTABLISHED"
     generation: int = 0
+    source_frame_index: int | None = None
 
 def _cv2():
     try:
@@ -31,9 +32,8 @@ class LocalCapture:
                 raise ValueError("camera index must be 0–63")
             self.kind = "camera"
         else:
-            path = Path(source).expanduser().resolve(strict=True)
-            if not path.is_file() or path.suffix.lower() not in {".mp4",".avi",".mov",".mkv",".webm",".m4v"}:
-                raise ValueError("select a supported local video file")
+            from .video_input import video_path
+            path = video_path(source)
             source = str(path)
             self.kind = "recorded"
         self.cv = cv if cv is not None else _cv2()
@@ -59,12 +59,17 @@ class LocalCapture:
         def number(key):
             value = float(self.handle.get(key))
             return value if isfinite(value) and value > 0 else None
-        return {
+        result = {
             "width_px": number(self.cv.CAP_PROP_FRAME_WIDTH),
             "height_px": number(self.cv.CAP_PROP_FRAME_HEIGHT),
             "fps": number(self.cv.CAP_PROP_FPS),
             "source": "BACKEND_REPORTED_UNVERIFIED",
         }
+        if self.kind=="recorded":
+            count=number(self.cv.CAP_PROP_FRAME_COUNT)
+            result["frame_count"]=int(count) if count is not None and count.is_integer() else None
+            result["nominal_duration_s"]=count/result["fps"] if count is not None and result["fps"] else None
+        return result
 
     def read(self):
         if self.closed:
@@ -81,7 +86,7 @@ class LocalCapture:
             value = float(self.handle.get(self.cv.CAP_PROP_POS_MSEC))
             if isfinite(value) and value >= 0:
                 media = value
-        result = Frame(self.index, image, arrival, monotonic, media)
+        result = Frame(self.index, image, arrival, monotonic, media,source_frame_index=self.index if self.kind=="recorded" else None)
         self.index += 1
         return result
 

@@ -41,6 +41,10 @@ def verify_session(directory):
         session=_json(root/"session.json")
         summary=_json(root/"summary.json")
         if session.get("format_version")!=1: raise ValueError("unsupported session format")
+        recorded=session.get('recorded_input')
+        if recorded is not None:
+            from .video_input import frame_range
+            start,end=frame_range(recorded['start_frame'],recorded['end_frame_exclusive'])
         last=-1
         final=False
         with _regular(root/"analysis.jsonl").open("rb") as f:
@@ -54,6 +58,8 @@ def verify_session(directory):
                     index=row["index"]
                     if type(index) is not int or index<=last:
                         raise ValueError("non-increasing analysis frame")
+                    if recorded is not None and (index!=processed or row.get('source_frame_index')!=start+processed or (end is not None and start+processed>=end)):
+                        raise ValueError('recorded source frame range mismatch')
                     last=index
                     processed+=1
                 elif row["type"]=="final_tracks":
@@ -62,6 +68,10 @@ def verify_session(directory):
                     raise ValueError("unknown analysis record")
         if not final or processed!=summary["processed_frames"]:
             errors.append("analysis incomplete or frame count mismatch")
+        if recorded is not None:
+            rr=summary['recorded_range']
+            if rr['start_frame']!=start or rr['end_frame_exclusive']!=end or rr['decoded_range_count']!=processed or rr['first_source_frame']!=(start if processed else None) or rr['last_source_frame']!=(start+processed-1 if processed else None):
+                errors.append('recorded range summary mismatch')
         evidence_indices=set()
         event_root=root/"events"
         if event_root.is_symlink() or not event_root.is_dir():
@@ -82,6 +92,8 @@ def verify_session(directory):
                     if type(index) is not int or index<0 or not isinstance(name,str) or not FRAME.fullmatch(name) or name!=f"frame-{index:012d}.png":
                         raise ValueError("unsafe or invalid frame name")
                     if indices and index<=indices[-1]: raise ValueError("non-increasing manifest frame")
+                    if recorded is not None and row['metadata'].get('source_frame_index')!=start+index:
+                        raise ValueError('recorded evidence source index mismatch')
                     indices.append(index)
                     evidence_indices.add(index)
                     if len(evidence_indices)>1000000:raise ValueError("evidence index verification limit exceeded")
