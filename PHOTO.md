@@ -46,3 +46,6 @@ Install .[full] (Astropy). Single uncompressed 2-D primary HDU only; BITPIX 8,16
 
 ## Optional smartphone HEIC/HEIF
 Install `python -m pip install '.[heif]'` in addition to the normal dependencies. Single primary image, 8-bit decoder output (HDR conversion enabled), 64 MiB and 16 million pixels. Decoder geometry/orientation may differ from encoded raster; astronomy matching is disabled for this format. No EXIF/GPS extraction, tone-map or HDR photometry claim; source bits are unknown. Reference https://pillow-heif.readthedocs.io/en/stable/reference/API.html . iPhone originals and multi-image/Live Photo pairs have not been validated.
+
+## Large 8-bit photos (opt-in)
+`--analysis-max-pixels 16000000` allows up to 48 million source pixels (64 MiB encoded, maximum side 20000), then downsamples with INTER_AREA. Only 8-bit grayscale/RGB common formats; FITS/HEIF resizing and large 16-bit inputs refused. Full source decode still occurs; this is not a total memory bound. All thresholds, widths, lengths and overlays remain analysis-raster units. Explicit source_xy/endpoint coordinates map pixel centers using (x+0.5)*source_width/analysis_width-0.5 (independent y scale). Small/faint features may disappear. Catalog fitting disabled when resized. Original not modified. GUI checkbox and batch CLI available.

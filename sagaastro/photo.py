@@ -20,19 +20,24 @@ def render(image,points,streaks):
     cv2.putText(out,"POINT / LINE CANDIDATES - NOT CALIBRATED",(4,18),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,200,255),1)
     return out
 
-def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False):
+def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delta=8.,line_delta=12.,snapshot=None,catalog_path=None,manifest_path=None,model_path=None,gaia=False,allow_prediction=False,analysis_max_pixels=None):
     import cv2
     from .config import validate
     from .plate import digest_json
     time=explicit_utc(utc)
-    image,meta=load_photo(source,black=black,white=white)
+    image,meta=load_photo(source,black=black,white=white,analysis_max_pixels=analysis_max_pixels)
     points=extract_sources(image,min_delta=point_delta)
     rows=[asdict(s) for s in points.pop("sources")]
     streaks=extract_streaks(image,min_delta=line_delta)
+    from .photo_scale import resize_analysis,annotate_source_coordinates
+    geometry=meta.get("analysis_geometry")
+    if geometry is None:_,geometry=resize_analysis(image,None)
+    annotate_source_coordinates(rows,streaks["candidates"],geometry)
     astronomy=None
     if any(p is not None for p in (catalog_path,manifest_path,model_path)):
         if not all(p is not None for p in (catalog_path,manifest_path,model_path,snapshot,time)):
             raise ValueError("catalog, manifest, model, profile and explicit UTC required together")
+        if geometry["method"]!="IDENTITY":raise ValueError("catalog fitting requires native raster; resized analysis is pixel-only")
         from .photo_sky import identify
         astronomy=identify(image,meta,snapshot,time,catalog_path,manifest_path,model_path,gaia=gaia,allow_prediction=allow_prediction)
     elif gaia or allow_prediction:raise ValueError("astronomy options require catalog/model")
@@ -58,7 +63,8 @@ def analyze_photo(source,destination,*,utc=None,black=None,white=None,point_delt
     report=dict(format_version=1,input_kind="STILL_PHOTO",source=meta,profile_context=context,
                 utc=time,time_status="CALLER_SUPPLIED_UNVERIFIED" if time else "NOT_ESTABLISHED",
                 point_sources=rows,point_extraction=points,linear_features=streaks,
-                parameters=dict(point_delta=point_delta,line_delta=line_delta),
+                analysis_geometry=geometry,
+                parameters=dict(point_delta=point_delta,line_delta=line_delta,analysis_max_pixels=analysis_max_pixels),
                 overlay=dict(file="overlay.png",sha256=sha256(png).hexdigest(),bytes=len(png)),
                 astronomy=astronomy,sky_overlay=sky_overlay,
                 motion="NOT_ESTABLISHED",meteor_classification="NOT_ESTABLISHED",
@@ -99,6 +105,7 @@ def main():
     p.add_argument("source",type=Path)
     p.add_argument("destination",type=Path)
     p.add_argument("--utc");p.add_argument("--black",type=float);p.add_argument("--white",type=float)
+    p.add_argument("--analysis-max-pixels",type=int,help="opt-in resize for 8-bit photos; source cap 48 MP")
     p.add_argument("--point-delta",type=float,default=8.);p.add_argument("--line-delta",type=float,default=12.)
     p.add_argument("--db",type=Path);p.add_argument("--profile");p.add_argument("--revision",type=int)
     for name in ("catalog","manifest","model"):p.add_argument("--"+name,type=Path)
@@ -112,7 +119,7 @@ def main():
         from .observe import profile_snapshot
         r=analyze_photo(a.source,a.destination,utc=a.utc,black=a.black,white=a.white,point_delta=a.point_delta,line_delta=a.line_delta,
                         snapshot=profile_snapshot(a.db,a.profile,a.revision) if a.profile else None,
-                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction)
+                        catalog_path=a.catalog,manifest_path=a.manifest,model_path=a.model,gaia=a.gaia_dr3,allow_prediction=a.allow_iers_prediction,analysis_max_pixels=a.analysis_max_pixels)
         print(json.dumps(dict(points=len(r["point_sources"]),linear_features=len(r["linear_features"]["candidates"]),scientific_validity=r["scientific_validity"])))
         return 0
     except (OSError,ValueError,TypeError,KeyError,ImportError) as e:p.exit(1,f"Photo operation failed: {e}\n")

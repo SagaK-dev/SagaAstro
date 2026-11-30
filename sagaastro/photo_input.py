@@ -9,13 +9,17 @@ SUFFIXES={".jpg":"JPEG",".jpeg":"JPEG",".png":"PNG",".tif":"TIFF",".tiff":"TIFF"
 MAX_BYTES=64*1024*1024
 MAX_PIXELS=16_000_000
 
-def load_photo(path,*,black=None,white=None):
+def load_photo(path,*,black=None,white=None,analysis_max_pixels=None):
+    from .photo_scale import validate_limit,resize_analysis,MAX_SOURCE_PIXELS
+    validate_limit(analysis_max_pixels)
     p=Path(path)
     if p.suffix.lower() in (".heic",".heif"):
         from .heif_photo import load_heif
+        if analysis_max_pixels is not None:raise ValueError('explicit resize not supported for HEIF yet')
         return load_heif(p,black=black,white=white)
     if p.suffix.lower() in (".fit",".fits",".fts"):
         from .fits_photo import load_fits
+        if analysis_max_pixels is not None:raise ValueError('explicit resize not supported for FITS yet')
         return load_fits(p,black=black,white=white)
     from PIL import Image
     import PIL,numpy as np,cv2
@@ -26,7 +30,8 @@ def load_photo(path,*,black=None,white=None):
     with Image.open(BytesIO(raw)) as img:
         if img.format!=SUFFIXES[p.suffix.lower()]:raise ValueError("photo suffix/codec mismatch")
         w,h=img.size
-        if not 1<=w*h<=MAX_PIXELS:raise ValueError("photo exceeds 16 million pixel limit")
+        maximum=MAX_SOURCE_PIXELS if analysis_max_pixels is not None else MAX_PIXELS
+        if not 1<=w*h<=maximum or min(w,h)<1 or max(w,h)>20000:raise ValueError('photo exceeds source dimensions limit')
         if getattr(img,"n_frames",1)!=1:raise ValueError("multi-image/animated input unsupported")
         # Pillow may apply TIFF orientation internally. Refuse nonidentity
         # TIFF orientation rather than misreport optical coordinate geometry.
@@ -62,6 +67,8 @@ def load_photo(path,*,black=None,white=None):
             if bits not in ((8,),(8,8,8),(16,)):
                 raise ValueError("unsupported TIFF bit depth")
         mode=img.mode
+        if w*h>MAX_PIXELS and mode not in ("RGB","L"):
+            raise ValueError("large photo support is limited to 8-bit RGB/grayscale")
         if mode in ("RGB","L"):
             if black is not None or white is not None:raise ValueError("stretch bounds only for 16-bit grayscale")
             a=np.asarray(img)
@@ -84,6 +91,8 @@ def load_photo(path,*,black=None,white=None):
                   format=img.format,mode=mode,width=w,height=h,exif=metadata,conversion=conversion,
                   pixel_frame="ENCODED_RASTER_UNROTATED",pillow=PIL.__version__,opencv=cv2.__version__,
                   color_management="NOT_MODELED",photometry="NOT_ESTABLISHED")
+    image,geometry=resize_analysis(image,analysis_max_pixels)
+    meta["analysis_geometry"]=geometry
     return image,meta
 
 def explicit_utc(value):

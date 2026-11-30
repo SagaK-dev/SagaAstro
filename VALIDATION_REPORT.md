@@ -60,3 +60,5 @@ d520cd4 run 46396299238 completed 21/21. 0584ac2 run 46396781782 Ubuntu combined
 fc237ec run 46397093919 completed 22/22. Still-photo test matrix added for synthetic image fixtures, EXIF orientation, 16-bit stretch, source preservation, tampering and batch continuation. New CI pending. No real sky photo used.
 
 f6f041f run 46400967518 22/22 (photo dependencies not explicitly installed). ee55a84 run 46401220088 photo-smoke jobs 141787894609 Windows, 141787894890 macOS, 141787895177 Ubuntu each 8 tests OK. Added FITS, sky association, GUI and HEIF smoke; latest CI pending. HEIF astrometry explicitly disabled; synthetic fixtures only.
+
+8de7d0c run 46401789093 completed 26/26. Large-photo tests include actual generated 20 MP JPEG, source unchanged, explicit mapping of synthetic centroid, resized catalog guard. New CI pending.
