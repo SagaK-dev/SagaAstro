@@ -127,3 +127,5 @@ P0 target search GUI, repeatable verification and synthetic/historical orbit tes
 P0 typed desktop config editor and local multi-photo selection added. Dedicated target-search smoke succeeded on prior commit; newest CI pending. Next P0 convenient per-image blind plate solving, real catalog subset import, historical TLE selection and actual independently reviewed photo acceptance. Other features remain subordinate.
 
 P0 orientation-free known-intrinsics search integrated with bounded triangle hypotheses and source-withheld residual gate. Next convenient model creation, rejection regressions, real catalog and actual photos. Unknown focal length and fully blind scale solve remain open.
+
+P0 model builder with explicit intrinsics and per-photo alignment diagnostics added. Next catalog setup and independent actual photo testing, plus scale estimation where possible.

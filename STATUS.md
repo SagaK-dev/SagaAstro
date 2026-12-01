@@ -111,3 +111,5 @@ Added P0 desktop target search and dedicated historical TLE/reference and synthe
 73d18e8 run 46595606750 target-search-smoke 142463820205 passed 3/3 tests and TARGET_SEARCH_GUI_SMOKE_PASS. Dedicated tests cover historical ISS reference, generated satellite point+trail and body/star searches. Typed desktop configuration editor now added; latest CI pending.
 
 Previous bfd5e18 run 46596024791 completed success. P0 orientation-free known-intrinsics photo attitude solver integrated; synthetic positive and abstention tests added, CI pending. No independent real-sky validation.
+
+P0 known-intrinsics model builder and result alignment status added. GUI smoke exercises orientation-free model; latest CI pending.

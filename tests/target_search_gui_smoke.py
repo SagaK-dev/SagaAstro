@@ -12,6 +12,10 @@ def main():
             from sagaastro.target_config_gui import TargetConfigWindow,blank_config
             from sagaastro.target_search import read_config
             obj,_=read_config(config)
+            from sagaastro.target_model import save_model
+            original=__import__("json").loads((root/"model.json").read_text())
+            save_model(root/"automatic-model.json",original["camera"])
+            for photo in obj["photos"]:photo["model"]="automatic-model.json"
             editor=TargetConfigWindow(dialog,root/"edited.json",dialog.config.set,obj)
             # The actual typed editor can save a complete config without JSON editing.
             assert editor.configuration()==obj
@@ -25,6 +29,8 @@ def main():
             assert len(dialog.table.get_children())==4 and dialog.preview is not None
             r=dialog.report
             assert [t["candidate_count"] for t in r["target_summary"]]==[2,2]
+            assert all(f["alignment_method"]=="ORIENTATION_FREE_KNOWN_INTRINSICS_V1" for f in r["photos"])
+            assert all("WITHHELD_RESIDUAL_GATE_PASS" in dialog.table.item(i,"values") for i in dialog.table.get_children())
             write_json(Path("target-search-smoke-report.json"),dict(status="PASS",fixture="SYNTHETIC_NOT_ACTUAL_SKY",report=r))
             dialog.close()
         finally:window.destroy()

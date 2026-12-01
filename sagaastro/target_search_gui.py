@@ -22,8 +22,8 @@ class TargetSearchWindow(tk.Toplevel):
         ttk.Button(tools,text="Blank JSON",command=self.create_config).pack(side="left",padx=3)
         self.run_button=ttk.Button(tools,text="Search targets",command=self.start);self.run_button.pack(side="left",padx=3)
         ttk.Label(self,text="Build or load a configuration with actual site, UTC midpoint, exposure, model, catalog and target IDs/TLE.").pack()
-        self.table=ttk.Treeview(self,columns=("target","photo","status","feature"),show="headings",height=8)
-        for col,label,width in (("target","Target",220),("photo","Photo",190),("status","Status",240),("feature","Feature",110)):
+        self.table=ttk.Treeview(self,columns=("target","photo","status","feature","alignment"),show="headings",height=8)
+        for col,label,width in (("target","Target",165),("photo","Photo",155),("status","Status",200),("feature","Feature",75),("alignment","Alignment",245)):
             self.table.heading(col,text=label);self.table.column(col,width=width)
         self.table.pack(fill="x",padx=12,pady=5);self.table.bind("<<TreeviewSelect>>",self.show_photo)
         ttk.Label(self,textvariable=self.status,wraplength=860).pack(pady=4)
@@ -93,7 +93,7 @@ class TargetSearchWindow(tk.Toplevel):
         self.target,self.report=target,r
         for f in r["photos"]:
             for j,t in enumerate(f["targets"]):
-                self.table.insert("","end",iid=f"{f['index']}:{j}",values=(t["name"],f["source"],t["status"],t["candidate"]["kind"] if t["candidate"] else "—"))
+                self.table.insert("","end",iid=f"{f['index']}:{j}",values=(t["name"],f["source"],t["status"],t["candidate"]["kind"] if t["candidate"] else "—",f["alignment"]))
         self.status.set(f"{len(r['photos'])} photos, {len(r['target_summary'])} targets; {check['status']}\n{target}")
         children=self.table.get_children()
         if children:self.table.selection_set(children[0]);self.show_photo()

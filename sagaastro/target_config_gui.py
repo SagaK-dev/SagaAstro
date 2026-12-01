@@ -115,6 +115,27 @@ class TargetDialog(simpledialog.Dialog):
             return True
         except (ValueError,ImportError) as e:messagebox.showerror("Target",str(e),parent=self);return False
 
+class ModelDialog(simpledialog.Dialog):
+    """No orientation input: deliberately creates an orientation-free model."""
+    def __init__(self,parent):
+        self.result=None
+        super().__init__(parent,title="Create known-intrinsics model")
+    def body(self,frame):
+        self.vars={}
+        for i,(key,label,default) in enumerate((("focal_px","Focal length (px)",""),("cx","Principal X (px)",""),("cy","Principal Y (px)",""),("max_theta_deg","Maximum ray angle (deg)",""),("k1","Radial k1","0"),("k2","Radial k2","0"),("p1","Tangential p1","0"),("p2","Tangential p2","0"))):
+            ttk.Label(frame,text=label).grid(row=i,column=0,sticky="w")
+            self.vars[key]=tk.StringVar(value=default);ttk.Entry(frame,textvariable=self.vars[key],width=22).grid(row=i,column=1,pady=3)
+        self.projection=tk.StringVar(value="pinhole")
+        ttk.Label(frame,text="Projection").grid(row=8,column=0,sticky="w")
+        ttk.Combobox(frame,textvariable=self.projection,values=("pinhole","equidistant"),state="readonly").grid(row=8,column=1)
+        ttk.Label(frame,text="Use measured/known intrinsics. Zero distortion is an assumption, not a calibration.\nOrientation will be solved separately for each photo.",wraplength=420).grid(row=9,column=0,columnspan=2)
+    def validate(self):
+        from .target_model import make_model
+        try:
+            camera={k:float(v.get()) for k,v in self.vars.items()};camera["projection"]=self.projection.get()
+            self.result=make_model(camera);return True
+        except (ValueError,TypeError) as e:messagebox.showerror("Optical model",str(e),parent=self);return False
+
 class TargetConfigWindow(tk.Toplevel):
     def __init__(self,parent,output,callback,initial=None):
         super().__init__(parent);self.title("SagaAstro — Build search configuration");self.geometry("940x760")
@@ -141,7 +162,7 @@ class TargetConfigWindow(tk.Toplevel):
             self.photos.heading(k,text=label);self.photos.column(k,width=w)
         self.photos.pack(fill="both",expand=True,padx=4,pady=3)
         row=ttk.Frame(photos);row.pack()
-        for label,fn in (("Add photos",self.add_photos),("Edit selected",self.edit_photo),("Apply common model",self.common_model),("Remove",self.remove_photo),("Sort by UTC",self.sort_photos)):
+        for label,fn in (("Add photos",self.add_photos),("Edit selected",self.edit_photo),("Apply common model",self.common_model),("Create model",self.create_model),("Remove",self.remove_photo),("Sort by UTC",self.sort_photos)):
             ttk.Button(row,text=label,command=fn).pack(side="left",padx=3,pady=3)
         targets=ttk.LabelFrame(self,text="Specified targets");targets.pack(fill="both",expand=True,padx=10,pady=4)
         self.targets=ttk.Treeview(targets,columns=("kind","name","source"),show="headings",height=4,selectmode="browse")
@@ -177,6 +198,19 @@ class TargetConfigWindow(tk.Toplevel):
         if selection:
             i=int(selection[0]);d=PhotoDialog(self,self.obj["photos"][i],self.base)
             if d.result is not None:self.obj["photos"][i]=d.result;self.refresh()
+    def create_model(self):
+        dialog=ModelDialog(self)
+        if dialog.result is None:return
+        path=filedialog.asksaveasfilename(parent=self,initialdir=str(self.base),defaultextension=".json",filetypes=[("JSON","*.json")])
+        if not path:return
+        try:
+            p=Path(path).resolve()
+            if not p.is_relative_to(self.base):raise ValueError("save model within configuration folder")
+            write_json(p,dialog.result)
+            if messagebox.askyesno("Model","Model saved. Apply to all photos only if the same known intrinsics describe each raster?",parent=self):
+                for row in self.obj["photos"]:row["model"]=p.relative_to(self.base).as_posix()
+                self.refresh()
+        except (ValueError,OSError) as e:messagebox.showerror("Model",str(e),parent=self)
     def common_model(self):
         path=filedialog.askopenfilename(parent=self,filetypes=[("JSON","*.json")])
         if not path:return
