@@ -34,6 +34,7 @@ def number(v,lo,hi):
 def project(camera,inverse,direction,w,h):
     if direction["status"]!="PREDICTED":return dict(status=direction["status"],pixel_xy=None)
     if direction["altitude_deg"]<0:return dict(status="BELOW_HORIZON",pixel_xy=None)
+    if inverse is None:return dict(status="ALIGNMENT_UNRESOLVED",pixel_xy=None)
     p=camera.ray_to_pixel(inverse(horizontal_to_enu(direction["azimuth_deg"],direction["altitude_deg"])))
     if p is None or not 0<=p[0]<w or not 0<=p[1]<h:return dict(status="OUT_OF_FOV",pixel_xy=None)
     return dict(status="PREDICTED",pixel_xy=list(map(float,p)))
@@ -127,14 +128,17 @@ def search(config_path,destination):
         if len(raw)>65536 or sha256(raw).hexdigest()!=inputs[model.relative_to(base).as_posix()]:raise ValueError("model size/hash mismatch")
         m=strict_json(raw)
         if set(m)!={"camera","orientation"}:raise ValueError("invalid model")
-        camera=DistortedCamera(**m["camera"]);orientation=Orientation(**m["orientation"]);h,w=image.shape[:2]
+        camera=DistortedCamera(**m["camera"]);orientation=Orientation(**m["orientation"]) if m["orientation"] is not None else None;h,w=image.shape[:2]
         if not 0<=camera.cx<w or not 0<=camera.cy<h:raise ValueError("principal point outside raster")
         prediction=predict(cat,t,*coords,max_stars=10000,allow_prediction=cfg["allow_prediction"])
         allstars=prediction["stars"]
         ref=[s for s in allstars if s["id"] not in target_stars and s["altitude_deg"]>=0]
-        fit=diagnose(image,camera,orientation,ref,gate_px=gate)
+        if orientation is None:
+            from .photo_attitude import solve_photo_attitude
+            fit=solve_photo_attitude(image,camera,ref,gate_px=gate)
+        else:fit=diagnose(image,camera,orientation,ref,gate_px=gate)
         good=fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS"
-        inverse=(lambda ray:np.asarray(fit["solution"]["rotation_camera_to_enu"]).T@ray) if good else orientation.enu_to_camera
+        inverse=(lambda ray:np.asarray(fit["solution"]["rotation_camera_to_enu"]).T@ray) if good else orientation.enu_to_camera if orientation is not None else None
         sources=fit["point_sources"];extraction=fit["extraction"];lines=extract_streaks(image) if satellites else None
         def proj(d):return project(camera,inverse,d,w,h)
         stellar={s["id"]:dict(s,status="PREDICTED") for s in allstars}
@@ -215,7 +219,8 @@ def search(config_path,destination):
         filename=f"photo-{index+1:03d}.png"
         with (root/filename).open("xb") as f:f.write(data)
         frames.append(dict(index=index,source=item["file"],source_sha256=meta["sha256"],model=item["model"],utc_mid=t.isoformat(),
-            exposure_s=exp,image_shape=list(image.shape),alignment=fit["diagnostic"],alignment_solution=fit["solution"],
+            exposure_s=exp,image_shape=list(image.shape),alignment=fit["diagnostic"],alignment_solution=fit["solution"],alignment_method=fit["method"],
+            attitude_search={k:v for k,v in fit.items() if k not in ("point_sources","solution","extraction")} if orientation is None else None,
             reference_target_stars_excluded=sorted(target_stars),point_extraction=extraction,targets=rows,
             overlay=dict(file=filename,bytes=len(data),sha256=sha256(data).hexdigest()),
             astronomy={k:v for k,v in prediction.items() if k!="stars"}))
@@ -229,7 +234,7 @@ def search(config_path,destination):
         summary.append(dict(**target,candidate_photos=candidates,candidate_count=len(candidates),
             status="REPEATED_GEOMETRIC_CANDIDATES" if len(candidates)>=2 else "SINGLE_GEOMETRIC_CANDIDATE" if candidates else "NO_GEOMETRIC_CANDIDATE",
             identity="NOT_ESTABLISHED"))
-    report=dict(format_version=1,method="PER_PHOTO_PRIOR_GUIDED_TARGET_SEARCH_V1",configuration_sha256=chash,input_sha256=inputs,
+    report=dict(format_version=1,method="PER_PHOTO_TARGET_SEARCH_V2",configuration_sha256=chash,input_sha256=inputs,
         target_summary=summary,photos=frames,gate_px=gate,site=site,time_status="CALLER_SUPPLIED_MIDPOINT_UNVERIFIED",
         identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",catalog_completeness="LOCAL_SUBSET_NOT_VERIFIED")
     write_json(root/"search-report.json",report);return report

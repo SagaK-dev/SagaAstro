@@ -110,3 +110,33 @@ class TargetSearchTests(unittest.TestCase):
             obj["photos"][1]["utc_mid"]="2019-12-10T23:00:00Z"
             obj["photos"][1]["file"]=obj["photos"][0]["file"];p.write_text(json.dumps(obj))
             with self.assertRaises(ValueError):search(p,root/"duplicate")
+
+    def test_orientation_free_satellite_search(self):
+        from sagaastro.target_search import search,verify_search
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p,expected=fixture(root,"SATELLITE")
+            model=root/"model.json";m=json.loads(model.read_text());m["orientation"]=None;model.write_text(json.dumps(m))
+            r=search(p,root/"automatic")
+            self.assertEqual([s["candidate_count"] for s in r["target_summary"]],[2,2],r)
+            for f,xy in zip(r["photos"],expected):
+                a=f["attitude_search"]
+                self.assertEqual(f["alignment"],"WITHHELD_RESIDUAL_GATE_PASS",a)
+                self.assertEqual(f["alignment_method"],"ORIENTATION_FREE_KNOWN_INTRINSICS_V1")
+                self.assertTrue(set(a["seed_source_indices"]).isdisjoint(a["withheld_source_indices"]))
+                self.assertTrue({m["catalog_id"] for m in a["training_matches"]}.isdisjoint({m["catalog_id"] for m in a["withheld_matches"]}))
+                self.assertGreaterEqual(len(a["withheld_matches"]),2)
+                self.assertNotIn("9",{m["catalog_id"] for m in a["training_matches"]+a["withheld_matches"]})
+                self.assertLess(max(abs(a-b) for a,b in zip(f["targets"][1]["prediction"]["pixel_xy"],xy)),.5)
+            self.assertEqual(verify_search(p,root/"automatic")["status"],"CONSISTENT")
+    def test_orientation_free_insufficient_sources(self):
+        import numpy as np
+        from PIL import Image
+        from sagaastro.target_search import search
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p,_=fixture(root,"SATELLITE")
+            model=root/"model.json";m=json.loads(model.read_text());m["orientation"]=None;model.write_text(json.dumps(m))
+            Image.fromarray(np.zeros((300,300),np.uint8)).save(root/"input-0.png")
+            r=search(p,root/"unresolved")
+            first=r["photos"][0]
+            self.assertEqual(first["alignment"],"INSUFFICIENT_SOLVER_SOURCES")
+            self.assertTrue(all(x["candidate"] is None and x["prediction"]["pixel_xy"] is None for x in first["targets"]))

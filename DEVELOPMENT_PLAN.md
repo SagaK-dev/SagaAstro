@@ -125,3 +125,5 @@ P0: multiple-photo specified-target search, including stars, solar-system bodies
 P0 target search GUI, repeatable verification and synthetic/historical orbit tests added. Remaining P0 actual independent photo data and convenient typed configuration editor, real exposure/timing uncertainty and automatic per-photo plate solving. No goal completion claim until actual data acceptance.
 
 P0 typed desktop config editor and local multi-photo selection added. Dedicated target-search smoke succeeded on prior commit; newest CI pending. Next P0 convenient per-image blind plate solving, real catalog subset import, historical TLE selection and actual independently reviewed photo acceptance. Other features remain subordinate.
+
+P0 orientation-free known-intrinsics search integrated with bounded triangle hypotheses and source-withheld residual gate. Next convenient model creation, rejection regressions, real catalog and actual photos. Unknown focal length and fully blind scale solve remain open.

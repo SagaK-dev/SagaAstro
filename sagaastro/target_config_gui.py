@@ -151,7 +151,7 @@ class TargetConfigWindow(tk.Toplevel):
         row=ttk.Frame(targets);row.pack()
         for label,fn in (("Add target",self.add_target),("Edit selected",self.edit_target),("Remove",self.remove_target)):
             ttk.Button(row,text=label,command=fn).pack(side="left",padx=3,pady=3)
-        ttk.Label(self,text="No EXIF time assumed. Models must describe the decoded raster; satellite exposure seconds required for matching.").pack(pady=3)
+        ttk.Label(self,text="No EXIF time assumed. Models require known intrinsics; orientation:null enables automatic attitude search. Satellite exposure required.").pack(pady=3)
         ttk.Button(self,text="Save new configuration",command=self.save).pack(pady=5)
         self.refresh()
     def choose(self,k):
@@ -182,7 +182,7 @@ class TargetConfigWindow(tk.Toplevel):
         if not path:return
         try:
             model=relative_file(self.base,path)
-            if messagebox.askyesno("Common model","Use this same optical model for every selected photo? Confirm it describes each raster and prior orientation.",parent=self):
+            if messagebox.askyesno("Common model","Use this same optical model for every selected photo? Confirm it describes each raster and, if supplied, its prior orientation.",parent=self):
                 for p in self.obj["photos"]:p["model"]=model
                 self.refresh()
         except (OSError,ValueError) as e:messagebox.showerror("Model",str(e),parent=self)

@@ -1,0 +1,83 @@
+"""Orientation-free, known-intrinsics photo attitude diagnostic.
+
+The seed search never sees withheld image sources. Withheld correspondences
+are nevertheless selected using the seed, so this is not independent truth.
+"""
+from dataclasses import asdict
+from math import hypot
+from .stars import extract_sources
+from .optics import horizontal_to_enu
+from .matching import PredictedPoint,associate
+from .alignment import Correspondence,fit_attitude
+from .sky_index import build_index,solve_index
+
+def solve_photo_attitude(image,camera,references,*,gate_px=5):
+    import numpy as np
+    extraction=extract_sources(image)
+    sources=extraction.pop("sources")
+    report=dict(method="ORIENTATION_FREE_KNOWN_INTRINSICS_V1",point_sources=[asdict(s) for s in sources],
+        extraction=extraction,solution=None,diagnostic="ALIGNMENT_UNRESOLVED",seed=None,
+        seed_source_indices=[],withheld_source_indices=[],training_matches=[],withheld_matches=[],
+        calibration_state="NOT_ESTABLISHED",independent_validation="NOT_RUN")
+    def fail(reason):
+        report["diagnostic"]=reason
+        return report
+    if extraction["status"]!="POINT_SOURCE_CANDIDATES" or extraction["truncated"]:return fail("EXTRACTION_UNRESOLVED")
+    usable=[i for i,s in enumerate(sources) if not s.saturated and camera.pixel_to_ray(s.x,s.y) is not None]
+    if len(usable)<8:return fail("INSUFFICIENT_SOLVER_SOURCES")
+    # Split by deterministic brightness rank BEFORE any hypothesis search.
+    # Every third source withheld; sources past 12 seed slots also withheld.
+    seed_ids=[i for rank,i in enumerate(usable) if rank%3!=2][:12]
+    seed_set=set(seed_ids);hold_ids=[i for i in usable if i not in seed_set]
+    report.update(seed_source_indices=seed_ids,withheld_source_indices=hold_ids)
+    refs=list(references)
+    if len(refs)<6:return fail("INSUFFICIENT_REFERENCE_STARS")
+    if len(refs)>5000:return fail("SOLVER_CATALOG_LIMIT")
+    try:
+        index=build_index(refs,max_stars=5000,neighbors=10,radius_deg=45,
+            triangle_gate_deg=.10,max_triangles=200000)
+        report["index_parameters"]=dict(index.parameters,omitted_triangles=index.omitted_triangles)
+        seed=solve_index(index,camera,[sources[i] for i in seed_ids],match_gate_deg=.18,max_hypotheses=4096)
+    except ValueError as e:
+        report["reason"]=str(e);return fail("SEED_SEARCH_UNRESOLVED")
+    report["seed"]=seed
+    if seed["status"]!="HYPOTHESIS_ONLY":return fail(seed["status"])
+    best=seed["best"];matrix=np.asarray(best["rotation_camera_to_enu"],float)
+    if len(best["associations"])<4:return fail("INSUFFICIENT_SEED_MATCHES")
+    h,w=image.shape[:2]
+    def projections(rotation):
+        rows=[]
+        for ref in refs:
+            p=camera.ray_to_pixel(rotation.T@np.asarray(horizontal_to_enu(ref["azimuth_deg"],ref["altitude_deg"])))
+            if p is not None and 0<=p[0]<w and 0<=p[1]<h:
+                rows.append(PredictedPoint(ref["id"],*p,ref["azimuth_deg"],ref["altitude_deg"]))
+        return rows
+    def matched(rotation):
+        return associate(sources,projections(rotation),gate_px)["matches"]
+    matches=matched(matrix)
+    by_source={m["source_index"]:m for m in matches}
+    training=[]
+    for m in best["associations"]:
+        i=seed_ids[m["source_index"]]
+        match=by_source.get(i)
+        if match is None or match["catalog_id"]!=m["catalog_id"]:return fail("SEED_PIXEL_ASSOCIATION_CONFLICT")
+        training.append(match)
+    used={m["catalog_id"] for m in training};hold_set=set(hold_ids)
+    withheld=[m for m in matches if m["source_index"] in hold_set and m["catalog_id"] not in used]
+    report.update(training_matches=training,withheld_matches=withheld)
+    if len(withheld)<2:return fail("INSUFFICIENT_WITHHELD_MATCHES")
+    refs_by_id={r["id"]:r for r in refs}
+    def corr(m):
+        s=sources[m["source_index"]];r=refs_by_id[m["catalog_id"]]
+        return Correspondence(s.x,s.y,r["azimuth_deg"],r["altitude_deg"])
+    try:
+        fit=fit_attitude(camera,list(map(corr,training)),list(map(corr,withheld)),
+            max_holdout_rms_deg=.10,max_holdout_error_deg=.20)
+    except ValueError as e:
+        report["reason"]=str(e);return fail("FIT_REJECTED")
+    report["solution"]=fit
+    if fit["diagnostic"]!="WITHHELD_RESIDUAL_GATE_PASS":return fail(fit["diagnostic"])
+    final={(m["source_index"],m["catalog_id"]) for m in matched(np.asarray(fit["rotation_camera_to_enu"]))}
+    if any((m["source_index"],m["catalog_id"]) not in final for m in training+withheld):return fail("REFIT_ASSOCIATION_CONFLICT")
+    report["diagnostic"]="WITHHELD_RESIDUAL_GATE_PASS"
+    return report
