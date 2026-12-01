@@ -112,3 +112,5 @@ Fixed-prior diagnostic sky overlay added to dashboard transport. Next desktop co
 Desktop sky config and all-processed-frame suppression guards added; next actual local data, fixed-camera calibration validation, classification and long-duration tests.
 
 Preflight CLI and predicted-object list reduce configuration errors; real catalog rights, physical camera geometry/clock validation, classification and long-duration hardware acceptance remain open.
+
+Experimental offline track candidate classification; strict PTS, censoring and abstention gates; next source-bound labeled track evaluation and GUI integration. No automatic rejection of evidence.

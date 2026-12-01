@@ -97,3 +97,5 @@ f878d87 run 46427671733 last checked 24/30 success, 6 macOS queued. Added opt-in
 Fixed-prior live sky GUI configuration and all-processed-frame geometry/clock guards implemented; dedicated generated recorded PyAV/Tk integration smoke added. CI pending.
 
 936ca3e run 46429162900 Ubuntu astronomy 259 discovered/257 passed/2 optional skips; 95ad7ec run 46429463839 Ubuntu astronomy 261 discovered/259 passed/2 skips; live-sky-smoke passed. Added preflight tool and predicted object table, newest CI pending.
+
+Previous dccef02 run 46429870067 completed 29 success, 1 cancelled (macOS Python 3.11 unit); not all green. Added untrained post-session candidate rules with abstention and bounded track traversal. CI pending.
