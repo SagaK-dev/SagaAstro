@@ -56,11 +56,15 @@ def benchmark(source,output):
     sd=satellite_direction(sat,st,**pacific)
     if sd["status"]!="PREDICTED" or sd["altitude_deg"]<=15:raise ValueError("historical ISS fixture not above horizon")
     # Fixed historical night, select a visible planet using the generator only.
-    times=[_utc("2019-12-10T12:00:00Z")+timedelta(hours=i) for i in (0,3,6,9)]
+    # Predeclared historical nights including opposition-season fields.
+    # Selection depends only on target/horizon geometry, not solver results.
+    dates=("2019-12-10","2020-07-14","2020-10-14","2022-12-08")
+    times=[_utc(day+"T12:00:00Z")+timedelta(hours=i) for day in dates for i in (0,3,6,9)]
     choices=[]
     for t in times:
         bodies=solar_system(t,**japan,bodies=("sun",)+PLANETS)["bodies"]
         if bodies[0]["altitude_deg"]<-12:choices.extend((b["altitude_deg"],t,b) for b in bodies[1:])
+    if not choices:raise ValueError("no dark historical fixture epoch")
     _,pt,planet=max(choices,key=lambda x:x[0])
     if planet["altitude_deg"]<15:raise ValueError("planet fixture not above horizon")
     ot=_utc("2019-12-10T15:00:00Z")
@@ -145,6 +149,7 @@ def benchmark(source,output):
         run("orion",japan,ot,center["azimuth_deg"],center["altitude_deg"],45.,-9.,307,pattern=True)
         result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
             catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
+            planet_fixture_selection=dict(dates=list(dates),hours_utc=[12,15,18,21],minimum_altitude_deg=15,maximum_sun_altitude_deg=-12,selected_planet=planet["name"],selected_utc=pt.isoformat(),selected_altitude_deg=planet["altitude_deg"]),
             tle_sha256=tle_sha,tle_source="Astropy satellite-coordinate documentation example",
             software={k:version(k) for k in ("astropy","astropy-iers-data","sgp4","numpy","scipy","opencv-python","Pillow")},
             cases=cases,aggregates={p:summarize(cases,p) for p in ("strict","including_sampled")},
