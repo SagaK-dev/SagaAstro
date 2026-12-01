@@ -1,0 +1,36 @@
+name: Manual synthetic soak
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Synthetic input duration in seconds (60–600)"
+        type: string
+        default: "600"
+      pattern:
+        type: choice
+        options: [sparse, dense, quiet]
+        default: sparse
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-video.txt "psutil>=6,<9"
+      - name: Run bounded 1080p paced synthetic trial
+        env:
+          SECONDS_REQUEST: ${{ inputs.seconds }}
+          PATTERN_REQUEST: ${{ inputs.pattern }}
+        run: |
+          python -c 'import os; s=int(os.environ["SECONDS_REQUEST"]); assert 60 <= s <= 600'
+          python -m sagaastro.paced_replay --width 1920 --height 1080 --fps 30 --seconds "$SECONDS_REQUEST" --pattern "$PATTERN_REQUEST" --capture-queue 8 --archive-queue 4 --encode-workers 3 --output soak.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-soak
+          path: soak.json
+          if-no-files-found: error

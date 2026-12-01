@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sagaastro"
+dynamic = ["version"]
+description = "Experimental local astronomical observation and meteor candidate analysis"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["tzdata>=2024.1; platform_system == 'Windows'"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.optional-dependencies]
+video = ["numpy>=1.26,<3", "opencv-python>=4.10,<5"]
+pts = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "av>=14,<18"]
+satellite = ["astropy>=7.0,<8", "sgp4>=2.23,<3", "numpy>=1.26,<3"]
+astro = ["astropy>=7.0,<8", "numpy>=1.26,<3", "scipy>=1.13,<2"]
+photo = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13"]
+heif = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13", "pillow-heif>=1.0,<2"]
+raw = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13", "rawpy>=0.24,<0.29"]
+monitor = ["psutil>=6,<9"]
+full = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "astropy>=7.0,<8", "scipy>=1.13,<2", "psutil>=6,<9", "Pillow>=10.4,<13"]
+
+[project.scripts]
+sagaastro = "sagaastro.__main__:main"
+sagaastro-observe = "sagaastro.observe:main"
+sagaastro-verify = "sagaastro.verify:main"
+sagaastro-sky = "sagaastro.sky:main"
+sagaastro-photo = "sagaastro.photo:main"
+sagaastro-history = "sagaastro.history:main"
+sagaastro-target-search = "sagaastro.target_search:main"
+sagaastro-discovery = "sagaastro.discovery_batch:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "sagaastro.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["sagaastro*"]
+exclude = ["tests*"]
