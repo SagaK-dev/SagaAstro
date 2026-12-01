@@ -381,3 +381,13 @@ jobs:
           name: catalog-diversity-report
           path: catalog-diversity-report.json
           if-no-files-found: error
+
+      - name: Real-coordinate synthetic planets, ISS and Orion chords
+        if: always() && hashFiles('hyg-v41.csv') != ''
+        run: python -m sagaastro.catalog_objects hyg-v41.csv catalog-objects-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-objects-report
+          path: catalog-objects-report.json
+          if-no-files-found: error

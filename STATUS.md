@@ -153,3 +153,5 @@ Competing focal review: separate numerical nonconvergence (unresolved) from fini
 P0 verified f70021eb run 46624408211 catalog-stress job 142562220300 success: diversity 188 TP / 0 FP / 4 FN (97.9167% recall, all 8 searches aligned), 30deg unknown FOV 24/24. Cross-photo scale proposal engine now integrated into batch and desktop: first-pass-only donors, strict per-photo gates, max three distinct scales, no chained or ambiguous/budget-limited recovery. New CI pending. Real-photo validation NOT_ESTABLISHED.
 
 P0: constellation raster chord geometry evaluation added, preserving endpoint catalog identities, source pixel mapping, explicit review scope and predicted-vs-supported distinction. Legacy identity-only labels remain compatible. New CI pending.
+
+P0 object benchmark added to catalog-stress CI: seven real-coordinate synthetic scenes covering visible planet, rough time, absent object, ISS point and trail, Orion named edge geometry. Measurements pending. Shared ephemeris/orbit generator models and artificial photometry; real-photo validation remains NOT_ESTABLISHED.

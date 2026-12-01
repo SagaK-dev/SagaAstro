@@ -1,0 +1,164 @@
+"""End-to-end synthetic real-coordinate object and raster-chord measurements.
+
+HYG stars, Astropy built-in planets, historical ISS TLE and illustrative Orion
+chords. Truth is generated before discovery from the known camera pose.
+Shared ephemeris/orbit models mean this is not independent physical validation.
+"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from datetime import timedelta,timezone
+from math import tan,radians,sqrt,dist
+from time import perf_counter
+from .catalog_stress import EXPECTED_SOURCE_SHA256,EXPECTED_SUBSET_SHA256,HYG_REVISION,HYG_URL
+from .discovery_catalog import import_hyg
+from .catalog import load_catalog,predict
+from .sky_labels import load_labels
+from .optics import Orientation,horizontal_to_enu,enu_to_horizontal
+from .ephemeris import solar_system
+from .satellite import load_tle,satellite_direction
+from .discovery import discover_photo,render_selection
+from .discovery_evaluation import score_photo,counts,KINDS
+from .astronomy import _utc
+from .events import write_json
+
+L1="1 25544U 98067A   19343.69339541  .00001764  00000-0  38792-4 0  9991"
+L2="2 25544  51.6439 211.2001 0007417  17.6667  85.6398 15.50103472202482"
+# Explicit illustrative Orion pattern, not official IAU boundaries.
+ORION=((27989,25336),(27989,26727),(25336,25930),(26727,26311),
+       (26311,25930),(26727,27366),(25930,24436),(27366,24436))
+ORION_NAME="Orion (illustrative chords)"
+PLANETS=("mercury","venus","mars","jupiter","saturn")
+
+def summarize(cases,policy):
+    result={}
+    for kind in KINDS:
+        rows=[c["scores"][policy]["by_kind"][kind] for c in cases]
+        errors=[e for r in rows for e in r["position_errors_source_px"]]
+        result[kind]=dict(identity=counts(*(sum(r["identity"][k] for r in rows) for k in ("tp","fp","fn"))),
+            identity_and_position=counts(*(sum(r["identity_and_position"][k] for r in rows) for k in ("tp","fp","fn"))),
+            position_error=dict(count=len(errors),rms_px=sqrt(sum(e*e for e in errors)/len(errors)) if errors else None,max_px=max(errors,default=None)))
+    edge_rows=[e for c in cases for e in c["scores"][policy]["reviewed_pattern_edges"]]
+    errors=[v for e in edge_rows for v in e["position_errors_source_px"]]
+    result["PATTERN_EDGES"]=dict(metrics=counts(*(sum(e["metrics"][k] for e in edge_rows) for k in ("tp","fp","fn"))),
+        reviewed_patterns=len(edge_rows),position_error=dict(count=len(errors),rms_px=sqrt(sum(e*e for e in errors)/len(errors)) if errors else None,max_px=max(errors,default=None)))
+    return result
+
+def benchmark(source,output):
+    import numpy as np
+    import cv2
+    from PIL import Image
+    from astropy.time import Time
+    from importlib.metadata import version
+    japan=dict(latitude_deg=35.,longitude_deg=138.,height_m=0.)
+    pacific=dict(latitude_deg=-25.,longitude_deg=159.,height_m=0.)
+    sat,tle_sha=load_tle(L1,L2)
+    st=Time(2458827.362605,format="jd",scale="utc").to_datetime(timezone=timezone.utc)
+    sd=satellite_direction(sat,st,**pacific)
+    if sd["status"]!="PREDICTED" or sd["altitude_deg"]<=15:raise ValueError("historical ISS fixture not above horizon")
+    # Fixed historical night, select a visible planet using the generator only.
+    times=[_utc("2019-12-10T12:00:00Z")+timedelta(hours=i) for i in (0,3,6,9)]
+    choices=[]
+    for t in times:
+        bodies=solar_system(t,**japan,bodies=("sun",)+PLANETS)["bodies"]
+        if bodies[0]["altitude_deg"]<-12:choices.extend((b["altitude_deg"],t,b) for b in bodies[1:])
+    _,pt,planet=max(choices,key=lambda x:x[0])
+    if planet["altitude_deg"]<15:raise ValueError("planet fixture not above horizon")
+    ot=_utc("2019-12-10T15:00:00Z")
+    with TemporaryDirectory() as d:
+        root=Path(d);catdir=root/"catalog";provenance=import_hyg(source,catdir,max_stars=4000)
+        if provenance["source_sha256"]!=EXPECTED_SOURCE_SHA256 or provenance["catalog_sha256"]!=EXPECTED_SUBSET_SHA256:
+            raise ValueError("pinned HYG hash mismatch")
+        cat=load_catalog(catdir/"stars.csv",catdir/"manifest.json")
+        ids={"HIP "+str(i) for edge in ORION for i in edge}
+        orion_refs={r["id"]:r for r in predict(cat,ot,**japan,max_stars=5000)["stars"] if r["id"] in ids}
+        if set(orion_refs)!=ids or min(r["altitude_deg"] for r in orion_refs.values())<5:raise ValueError("Orion fixture endpoints unavailable")
+        center=enu_to_horizontal(np.mean([horizontal_to_enu(r["azimuth_deg"],r["altitude_deg"]) for r in orion_refs.values()],axis=0))
+        labels_file=root/"orion.json";write_json(labels_file,dict(format_version=1,catalog_sha256=cat.metadata["sha256"],
+            source="Explicit illustrative Orion chords; HYG v4.1 HIP identities",license="Fixture definition",names={},
+            segments=[dict(name=ORION_NAME,a="HIP "+str(a),b="HIP "+str(b)) for a,b in ORION]))
+        labels=load_labels(labels_file,cat)
+        cases=[];w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
+        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False):
+            basis=np.asarray(Orientation(az,alt,roll).basis());f=w/(2*tan(radians(fov)/2))
+            def pixel(row):
+                x,y,z=basis@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"]))
+                if z<=0:return None
+                return [float(cx+f*x/z),float(cy+f*y/z)]
+            def inside(p,margin=0):return p is not None and margin<=p[0]<w-margin and margin<=p[1]<h-margin
+            truth=[];positions=[];target_path=[pixel(r) for r in path_dirs] if path_dirs else []
+            if target_path and not all(inside(p,20) for p in target_path):raise ValueError("moving fixture outside frame")
+            if len(target_path)>1 and dist(target_path[0],target_path[-1])<15:raise ValueError("trail fixture too short")
+            rng=np.random.default_rng(seed);yy,xx=np.indices((h,w));img=np.clip(rng.normal(10,1.4,(h,w))+4*xx/w,0,255)
+            refs=predict(cat,t,**site,max_stars=5000)["stars"]
+            # Render all reviewed Orion endpoints, then fill with bright stars.
+            if pattern:refs=sorted(refs,key=lambda r:r["id"] not in ids)
+            by_id={}
+            for r in refs:
+                p=pixel(r)
+                if r["altitude_deg"]<3 or not inside(p,15):continue
+                if any(dist(p,q)<12 for q in positions+target_path):continue
+                positions.append(p);by_id[r["id"]]=p
+                truth.append(dict(key="STAR:"+r["id"],feature="POINT",coordinates=p))
+                x,y=p;img+=(195-4*len(positions))*np.exp(-((xx-x)**2+(yy-y)**2)/4)
+                if len(positions)==24:break
+            if len(positions)<12:raise ValueError("insufficient reference stars")
+            if pattern:
+                if not ids<=set(by_id):raise ValueError("Orion stars not all rendered")
+                truth.append(dict(key="CONSTELLATION:"+ORION_NAME,feature="PATTERN_EDGES",
+                    coordinates=[dict(a=e["a"],b=e["b"],points=[by_id[e["a"]],by_id[e["b"]]]) for e in labels["segments"]]))
+            if with_object and target:
+                if len(target_path)==1:
+                    x,y=target_path[0];img+=185*np.exp(-((xx-x)**2+(yy-y)**2)/4)
+                    truth.append(dict(key=target,feature="POINT",coordinates=target_path[0]))
+                else:
+                    img=np.rint(img).astype(np.uint8)
+                    for a,b in zip(target_path,target_path[1:]):cv2.line(img,tuple(map(round,a)),tuple(map(round,b)),210,2)
+                    truth.append(dict(key=target,feature="LINE",coordinates=[target_path[0],target_path[-1]]))
+            image_path=root/(name+".png")
+            Image.fromarray(np.clip(np.rint(img),0,250).astype(np.uint8)).save(image_path)
+            sats=[dict(name="Historical ISS fixture",line1=L1,line2=L2,source="Astropy satellite-coordinate documentation example")] if target and target.startswith("SATELLITE:") else []
+            start=t-timedelta(seconds=window);end=t+timedelta(seconds=window)
+            started=perf_counter()
+            image,r=discover_photo(image_path,cat,labels if pattern else None,**site,start_utc=start,end_utc=end,
+                horizontal_fov=None if unknown_fov else fov,azimuth_deg=az,azimuth_tolerance_deg=45,satellites=sats,exposure_s=exposure)
+            elapsed=perf_counter()-started
+            scores={policy:score_photo(r,truth,point_gate=5.,line_gate=8.,include_sampled=sampled)
+                    for policy,sampled in (("strict",False),("including_sampled",True))}
+            selected=[x["key"] for x in r["items"] if x["status"] in ("GEOMETRIC_POINT_CANDIDATE","GEOMETRIC_LINE_CANDIDATE","PATTERN_CANDIDATE","SAMPLED_POINT_COINCIDENCE")]
+            overlay=render_selection(image,r,selected)
+            cases.append(dict(case=name,source_sha256=r["source_sha256"],site=site,true_utc=t.isoformat(),
+                supplied_start=start.isoformat(),supplied_end=end.isoformat(),actual_fov_deg=fov,supplied_fov_deg=None if unknown_fov else fov,
+                actual_roll_deg=roll,exposure_s=exposure,truth=truth,status=r["status"],elapsed_host_s=elapsed,
+                scores=scores,overlay_changed=bool(np.any(overlay!=render_selection(image,r,[]))),
+                moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target],
+                patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"]))
+        key="BODY:"+planet["name"]
+        run("planet-exact",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,301,target=key,path_dirs=[planet])
+        run("planet-window",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,-14.,302,target=key,path_dirs=[planet],window=300,unknown_fov=True)
+        run("planet-absent",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,303,target=key,path_dirs=[planet],with_object=False)
+        sk="SATELLITE:25544"
+        run("iss-point",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,304,target=sk,path_dirs=[sd],exposure=.01)
+        trail=[satellite_direction(sat,st+timedelta(seconds=15*i/4),**pacific) for i in range(-2,3)]
+        if any(r["status"]!="PREDICTED" for r in trail):raise ValueError("unavailable historical trail")
+        run("iss-trail",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,305,target=sk,path_dirs=trail,exposure=15.)
+        run("iss-absent",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,306,target=sk,path_dirs=[sd],exposure=.01,with_object=False)
+        run("orion",japan,ot,center["azimuth_deg"],center["altitude_deg"],45.,-9.,307,pattern=True)
+        result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
+            catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
+            tle_sha256=tle_sha,tle_source="Astropy satellite-coordinate documentation example",
+            software={k:version(k) for k in ("astropy","astropy-iers-data","sgp4","numpy","scipy","opencv-python","Pillow")},
+            cases=cases,aggregates={p:summarize(cases,p) for p in ("strict","including_sampled")},
+            truth_independence="SHARED_EPHEMERIS_AND_ORBIT_MODELS_NOT_INDEPENDENT",scientific_validity="NOT_ESTABLISHED",
+            acceptance="MEASUREMENT_ONLY",position_scope="ORIGINAL_RASTER_PIXELS")
+        write_json(output,result)
+        return result
+
+def main():
+    import argparse,json
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("hyg",type=Path);p.add_argument("output",type=Path)
+    a=p.parse_args();r=benchmark(a.hyg,a.output)
+    print(json.dumps(dict(aggregates=r["aggregates"],cases=[dict(case=c["case"],status=c["status"],
+        strict={k:v["identity_and_position"] for k,v in c["scores"]["strict"]["by_kind"].items()},
+        sampled={k:v["identity_and_position"] for k,v in c["scores"]["including_sampled"]["by_kind"].items()},
+        edges=c["scores"]["strict"]["reviewed_pattern_edges"]) for c in r["cases"]]),indent=2))
+if __name__=="__main__":main()
