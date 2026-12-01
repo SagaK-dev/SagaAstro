@@ -48,7 +48,9 @@ def satellite_sample_times(start,end,count):
     if type(count) is not int or not 1<=count<=16:raise ValueError('invalid satellite count')
     coarse=_time_samples(start,end);duration=(end-start).total_seconds()
     if duration==0:return coarse,'EXACT_CALLER_TIME'
-    if duration>120:return coarse,'COARSE_NOT_PASS_SEARCH'
+    if duration>120:
+        from .satellite_window import grid,MAX_WINDOW_S,SCOPE
+        return (grid(start,end,count),SCOPE) if duration<=MAX_WINDOW_S else (coarse,'COARSE_NOT_PASS_SEARCH')
     n=min(512//count,ceil(duration)+1)
     return [start+(end-start)*i/(n-1) for i in range(n)],'BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS'
 
@@ -160,14 +162,41 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         return t,matrix,center,match,rows
     snapshots=[snapshot(t) for t in samples]
     coarse_by_time={x[0]:x for x in snapshots}
-    sat_snapshots=[coarse_by_time[t] if t in coarse_by_time else snapshot(t,False) for t in sat_times]
-    report['satellite_direction_samples']=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in sat_snapshots]
+    from .satellite_window import SCOPE as LONG_SCOPE
+    long_window=sat_scope==LONG_SCOPE
+    sat_snapshots=[] if long_window else [coarse_by_time[t] if t in coarse_by_time else snapshot(t,False) for t in sat_times]
+    long_results={}
+    if long_window:
+        from .satellite_window import search
+        # Include every projected catalog star as a rival even if the coarse
+        # stellar horizon grid missed its visibility at a refined time.
+        all_star_pixels=[]
+        for r in refs:
+            q=camera.ray_to_pixel(rotation.T@np.asarray(horizontal_to_enu(r["azimuth_deg"],r["altitude_deg"])))
+            if q is not None and 0<=q[0]<w and 0<=q[1]<h:all_star_pixels.append((r["id"],*q))
+        raw_sources=[SimpleNamespace(**s) for s in fit["point_sources"]]
+        nonstellar=[(s.x,s.y) for s in raw_sources if not s.saturated and
+            all(hypot(s.x-x,s.y-y)>5. for _,x,y in all_star_pixels)]
+        for sat,digest,row in sat_records:
+            long_results[sat.satnum]=search(sat,sat_times,len(sat_records),nonstellar,
+                train_catalog,train_ids,fixed,rotation,camera,coords,w,h,azimuth_deg,tol,allow_prediction)
+        # All satellites share the coarse sky grid. Refined times may differ.
+        direction_by_time={r["utc"]:r for _,dirs,_ in long_results.values() for r in dirs}
+        report["satellite_direction_samples"]=list(sorted(direction_by_time.values(),key=lambda r:r["utc"]))
+        report["satellite_long_window"]=dict(coarse_total=sum(v[2]["coarse_count"] for v in long_results.values()),
+            refined_total=sum(v[2]["refined_count"] for v in long_results.values()),
+            any_refinement_truncated=any(v[2]["refinement"]["truncated"] for v in long_results.values()),
+            coverage="NOT_CONTINUOUS")
+    if not long_window:report['satellite_direction_samples']=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in sat_snapshots]
     report["direction_samples"]=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in snapshots]
     eligible=[x for x in snapshots if x[3]]
     if not eligible:
         # A fine satellite-time sample can satisfy a direction hint that the
         # coarse stellar time grid missed. Obtain full star directions there.
         fine=next((x for x in sat_snapshots if x[3]),None)
+        if fine is None and long_window:
+            d=next((d for d in report["satellite_direction_samples"] if d["compatible"]),None)
+            if d is not None:fine=snapshot(_utc(d["utc"]))
         if fine is None:report["status"]="NO_COMPATIBLE_SAMPLED_DIRECTION";return image,report
         eligible=[snapshot(fine[0])]
     report.update(status="CANDIDATE_LIST_AVAILABLE",model=dict(camera=asdict(camera),basis=basis),
@@ -203,6 +232,10 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         from .satellite import satellite_direction
         key="SATELLITE:"+str(sat.satnum)
         obj=moving[key]=dict(kind="SATELLITE",name=row["name"],samples=[],tle_sha256=digest,source=row["source"],sampling_scope=sat_scope,point_eligible=True)
+        if long_window:
+            obj["samples"],_,obj["window_search"]=long_results[sat.satnum]
+            # A truncated proposal set must not yield a selected candidate.
+            obj["window_budget_unresolved"]=report["satellite_long_window"]["any_refinement_truncated"]
         for t,matrix,_,compatible,_ in sat_snapshots:
             if not compatible:
                 obj["samples"].append(dict(utc=t.isoformat(),pixel_xy=None,status="DIRECTION_HINT_MISMATCH"));continue
@@ -224,7 +257,10 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     precision=None
     if _allow_tight_satellite and start==end and exposure is not None and sat_records and basis=="CALLER_HORIZONTAL_FOV":
         precision=local_precision_evidence(sources,stellar,fit["training_matches"],fit["withheld_matches"])
-    moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW",precision=precision)
+    conflict_stellar=dict(stellar)
+    if long_window:
+        conflict_stellar.update({key:SimpleNamespace(x=x,y=y) for key,x,y in all_star_pixels})
+    moving_items=associate_moving(items,moving,sources,conflict_stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW",precision=precision)
     if exposure is not None and sat_records:
         from .photo_streaks import extract_streaks
         from .discovery_motion import associate_trails

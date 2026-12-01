@@ -161,3 +161,5 @@ ISS point audit: original artifact independently rehashed; ambiguity occurred af
 ISS point conflict traced to HIP 67494 at 3.289px vs satellite residual 0.040px. Added bounded tight exact-time/caller-FOV point geometry with final reprojection/hull checks and near-star-only negative, pending CI. No scientific acceptance.
 
 3e8daebb run 46635006597 catalog-stress 142599075238 and target-search-smoke 142599075021 succeeded: original ISS point now passes, 5/5 satellite positives, 0 FP including HIP 67494-only negative. Added optional caller-ordered discrete satellite sequence association with explicit gap intervals, no identity/time promotion, same TLE, and bounded sampled points; CI pending.
+
+P0 long satellite window implementation added: vectorized bounded 4h grid and exact local resampling, conservative nonstellar coincidence policy. No continuous pass completeness or independent validation. New CI pending.

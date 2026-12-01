@@ -68,9 +68,13 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope,precisi
         rivals=sorted((hypot(s.x-x,s.y-y),key) for key,x,y in star_pixels
                       if hypot(s.x-x,s.y-y)<=gate)
         star_conflicts[i]=dict(count=len(rivals),nearest=[dict(catalog_id=k,residual_px=d) for d,k in rivals[:8]])
+    from .satellite_window import SCOPE as LONG_SCOPE
+    long_keys={key for key,obj in moving.items() if obj.get("sampling_scope")==LONG_SCOPE}
     for item in items:
         i=item.get("source_index")
-        if i is not None and i in back:
+        # A broad satellite sweep crossing a catalog star is not evidence
+        # that its independently matched stellar point is a moving object.
+        if i is not None and i in back and back[i]-long_keys:
             item.update(status="AMBIGUOUS_MOVING_OBJECT_OVERLAP",detected_points=[],source_index=None)
     result=[]
     for key,obj in moving.items():
@@ -93,7 +97,23 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope,precisi
             local_precision_evidence=precision if tight else None,
             source_count=len(evidence),sources=evidence[:16],sources_truncated=len(evidence)>16,
             conflict_reasons=reasons,policy="ALL_CATALOG_STARS_RETAINED")
-        if not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
+        if key in long_keys:
+            # All broad-gate nonstellar sources must compete, even when only
+            # one reaches the tighter 2px reporting threshold.
+            free=[e for e in evidence if not e["stellar_conflicts"]["count"]]
+            diagnostics["nonstellar_source_count"]=len(free)
+            diagnostics["policy"]="LONG_WINDOW_NONSTELLAR_COINCIDENCE_ONLY"
+            if obj.get("window_budget_unresolved"):status="WINDOW_REFINEMENT_BUDGET_UNRESOLVED"
+            elif not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
+            elif len(free)>1 or any(e["other_moving_keys"] for e in free):status="AMBIGUOUS_MOVING_ASSOCIATION"
+            elif len(free)==1:
+                e=free[0];i=e["source_index"]
+                if e["minimum_residual_px"]<=2.:
+                    status="SAMPLED_POINT_COINCIDENCE";detected=[[sources[i].x,sources[i].y]]
+                    match=dict(source_index=i,sampled_matches=[m for m in hits[i] if m["residual_px"]<=2.],
+                        basis="LONG_WINDOW_NONSTELLAR_SAMPLED_COINCIDENCE")
+            elif evidence:status="AMBIGUOUS_MOVING_ASSOCIATION"
+        elif not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
         elif not obj.get("point_eligible",True):status="EXPOSURE_PATH_UNRESOLVED"
         elif hits:
             if len(hits)!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
