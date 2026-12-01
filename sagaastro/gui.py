@@ -380,7 +380,8 @@ def run(db_path):
         from .video_export_gui import VideoExportWindow
         from .catalog_gui import CatalogWindow
         from .target_search_gui import TargetSearchWindow
-        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow,CatalogWindow,TargetSearchWindow)) and w.pending for w in root.winfo_children()):
+        from .discovery_gui import DiscoveryWindow
+        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow,CatalogWindow,TargetSearchWindow,DiscoveryWindow)) and w.pending for w in root.winfo_children()):
             messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -398,6 +399,8 @@ def run(db_path):
         ttk.Button(tools, text=label, command=action).pack(side="left", padx=3)
     from .target_search_gui import TargetSearchWindow
     ttk.Button(root,text="Search targets in multiple photos (P0)",command=lambda:TargetSearchWindow(root)).pack(pady=6)
+    from .discovery_gui import DiscoveryWindow
+    ttk.Button(root,text="Discover stars / constellations / satellites (P0)",command=lambda:DiscoveryWindow(root)).pack(pady=6)
     obs = ttk.Frame(root)
     obs.pack(pady=(0,8))
     ttk.Button(obs,text="Observe camera",command=lambda:launch(True)).pack(side="left",padx=3)

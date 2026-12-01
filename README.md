@@ -135,3 +135,5 @@ Desktop primary workflow: Search targets in multiple photos (P0) -> Build config
 Target search model `orientation:null` opts into orientation-free known-intrinsics attitude inference from catalog stars; no invented prior, unresolved photos abstain. See TARGET_SEARCH.md.
 
 P0 photo discovery (development): enumerate visible catalog star/constellation candidates and sampled moving-body/TLE predictions using rough UTC window, site and direction hint. Select entries for overlays. See DISCOVERY.md.
+
+Photo discovery desktop: choose multiple photos, approximate date/time interval and direction, site, local reference files. Filter and select candidate constellations/stars/solar bodies/local TLE satellites; clear or export chosen overlays. HYG/Western local importer available. See DISCOVERY.md.

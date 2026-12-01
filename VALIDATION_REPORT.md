@@ -138,3 +138,5 @@ Model creation guards, exclusive output and orientation-free GUI integration add
 46599847919 Ubuntu astronomy 142478021722 273 discovered/266 passed/7 optional skips. Dedicated artifact 15463580652 present (GitHub-reported SHA256 60344e6f54f3b804b59bb7475d8e1f469b09c202fab92bff96eec26bfa4c14a9, not independently downloaded). Added orientation changes and ambiguity/distractor/wrong intrinsics tests; newest CI pending.
 
 46600221664 completed success. Discovery engine added; dedicated regressions and GUI pending. No real observations supplied.
+
+Discovery tests cover rough time interval, candidate constellation, local satellite sampled predictions, selective overlay, local HYG/Western fixture import and GUI photo switching. New CI pending. No real accuracy claim.
