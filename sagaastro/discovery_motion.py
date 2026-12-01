@@ -6,7 +6,45 @@ the star itself was not uniquely detected. No linking across sample gaps.
 """
 from math import hypot,isfinite
 
-def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
+def local_precision_evidence(sources,stellar,training,withheld):
+    """Final pixel residuals for the actual fitted associations.
+
+    Not a statistical uncertainty bound. Require the candidate to be
+    interpolated inside the training and withheld convex hulls separately.
+    """
+    import numpy as np
+    from scipy.spatial import ConvexHull,QhullError
+    from math import hypot
+    groups=[];used=set();maximum=0.
+    for matches,minimum in ((training,6),(withheld,3)):
+        if len(matches)<minimum:return None
+        coords=[];ids=set()
+        for m in matches:
+            i=m["source_index"];key=m["catalog_id"]
+            if i in used or key in ids or key not in stellar:return None
+            used.add(i);ids.add(key)
+            s=sources[i];p=stellar[key];e=hypot(s.x-p.x,s.y-p.y)
+            if not isfinite(e) or e>.5:return None
+            maximum=max(maximum,e);coords.append([p.x,p.y])
+        try:groups.append(ConvexHull(np.asarray(coords,float)).equations.tolist())
+        except QhullError:return None
+    return dict(training_count=len(training),withheld_count=len(withheld),max_reprojection_px=maximum,
+                used_source_indices=sorted(used),hulls=groups)
+
+def _tight_satellite_point(obj,evidence,precision,sample_scope):
+    if (precision is None or sample_scope!="EXACT_CALLER_TIME" or obj["kind"]!="SATELLITE"
+            or not obj.get("point_eligible") or evidence["other_moving_keys"]
+            or evidence["source_index"] in precision["used_source_indices"]
+            or evidence["minimum_residual_px"]>.5):
+        return False
+    path=obj.get("exposure_path_px")
+    if not path or len(path)!=5 or max(hypot(p[0]-path[2][0],p[1]-path[2][1]) for p in path)>.25:return False
+    rivals=evidence["stellar_conflicts"]
+    if not rivals["count"] or rivals["nearest"][0]["residual_px"]<=3.:return False
+    x,y=evidence["point"]
+    return all(all(a*x+b*y+c<=-1. for a,b,c in hull) for hull in precision["hulls"])
+
+def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope,precision=None):
     if not isfinite(gate) or not 0<gate<=20:raise ValueError("invalid moving gate")
     # All plausible star positions compete, including saturated/unmatched stars.
     star_pixels=[(key,p.x,p.y) for key,p in stellar.items()]
@@ -48,7 +86,11 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
         if len(hits)>1:reasons.append("MULTIPLE_POINT_SOURCES")
         if any(e["stellar_conflicts"]["count"] for e in evidence):reasons.append("CATALOG_STAR_PROXIMITY")
         if any(e["other_moving_keys"] for e in evidence):reasons.append("COMPETING_MOVING_OBJECT")
+        tight=(len(evidence)==1 and _tight_satellite_point(obj,evidence[0],precision,sample_scope))
         diagnostics=dict(gate_px=gate,point_eligible=obj.get("point_eligible",True),
+            tight_exact_satellite_gate_passed=tight,
+            tight_gate_policy="MAX_FINAL_STELLAR_RESIDUAL_0.5PX_TARGET_0.5PX_STAR_GT_3PX_TWO_HULLS_EXPOSURE_0.25PX",
+            local_precision_evidence=precision if tight else None,
             source_count=len(evidence),sources=evidence[:16],sources_truncated=len(evidence)>16,
             conflict_reasons=reasons,policy="ALL_CATALOG_STARS_RETAINED")
         if not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
@@ -57,10 +99,11 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
             if len(hits)!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
             else:
                 i=next(iter(hits))
-                if star_conflicts[i]["count"] or len(back[i])!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
+                if (star_conflicts[i]["count"] or len(back[i])!=1) and not tight:status="AMBIGUOUS_MOVING_ASSOCIATION"
                 elif sample_scope=="EXACT_CALLER_TIME":
                     status="GEOMETRIC_POINT_CANDIDATE";detected=[[sources[i].x,sources[i].y]]
-                    match=dict(source_index=i,sampled_matches=hits[i])
+                    match=dict(source_index=i,sampled_matches=hits[i],
+                        basis="TIGHT_EXACT_SATELLITE_POINT_GEOMETRY" if tight else "UNIQUE_WIDE_GATE")
                 else:
                     # A coincidence across unknown times is weaker than a match
                     # at an explicit epoch. Never claim an inferred timestamp.

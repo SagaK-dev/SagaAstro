@@ -82,7 +82,7 @@ def benchmark(source,output):
             segments=[dict(name=ORION_NAME,a="HIP "+str(a),b="HIP "+str(b)) for a,b in ORION]))
         labels=load_labels(labels_file,cat)
         cases=[];w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
-        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False):
+        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None):
             basis=np.asarray(Orientation(az,alt,roll).basis());f=w/(2*tan(radians(fov)/2))
             def pixel(row):
                 x,y,z=basis@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"]))
@@ -110,6 +110,14 @@ def benchmark(source,output):
                 if not ids<=set(by_id):raise ValueError("Orion stars not all rendered")
                 truth.append(dict(key="CONSTELLATION:"+ORION_NAME,feature="PATTERN_EDGES",
                     coordinates=[dict(a=e["a"],b=e["b"],points=[by_id[e["a"]],by_id[e["b"]]]) for e in labels["segments"]]))
+            if near_star_only is not None:
+                # Adversarial negative: actual catalog star inside the wide
+                # satellite gate, no satellite rendered. Not solver-derived.
+                ref=next(r for r in refs if r["id"]==near_star_only)
+                p=pixel(ref)
+                if not inside(p,15) or not 0<dist(p,target_path[0])<5:raise ValueError("expected nearby star fixture")
+                x,y=p;img+=185*np.exp(-((xx-x)**2+(yy-y)**2)/4)
+                truth.append(dict(key="STAR:"+near_star_only,feature="POINT",coordinates=p))
             if with_object and target:
                 if len(target_path)==1:
                     x,y=target_path[0];img+=185*np.exp(-((xx-x)**2+(yy-y)**2)/4)
@@ -146,6 +154,8 @@ def benchmark(source,output):
         if any(r["status"]!="PREDICTED" for r in trail):raise ValueError("unavailable historical trail")
         run("iss-trail",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,305,target=sk,path_dirs=trail,exposure=15.)
         run("iss-absent",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,306,target=sk,path_dirs=[sd],exposure=.01,with_object=False)
+        run("iss-near-star-only",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,312,
+            target=sk,path_dirs=[sd],exposure=.01,with_object=False,near_star_only="HIP 67494")
         # Retain the original ambiguous fixture; add a fixed temporal offset,
         # not a selection based on whether discovery happens to pass.
         for offset,seed in ((20,308),(40,309),(60,310)):
@@ -178,3 +188,40 @@ def main():
         edges=c["scores"]["strict"]["reviewed_pattern_edges"],
         moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
 if __name__=="__main__":main()
+
+
+    def test_tight_exact_satellite_geometry_is_strictly_bounded(self):
+        from copy import deepcopy
+        # A satellite point near a catalog star outside the stellar gate.
+        sources=[S(x=10,y=10,saturated=False)]
+        stars={"HIP 1":S(x=13.3,y=10)}
+        satellite=dict(obj(row(10)),point_eligible=True,exposure_path_px=[[10,10]]*5)
+        precision=dict(training_count=6,withheld_count=3,max_reprojection_px=.1,used_source_indices=[],
+            hulls=[[[1,0,-20],[-1,0,0],[0,1,-20],[0,-1,0]]]*2)
+        def solve(s=sources,st=stars,o=satellite,p=precision,scope="EXACT_CALLER_TIME",extra=None):
+            return associate_moving([],dict(a=o,**(extra or {})),s,st,sample_scope=scope,precision=p)[0]
+        r=solve()
+        self.assertEqual(r["status"],"GEOMETRIC_POINT_CANDIDATE")
+        self.assertEqual(r["association"]["basis"],"TIGHT_EXACT_SATELLITE_POINT_GEOMETRY")
+        for kwargs in (dict(p=None),dict(scope="UNKNOWN_TIME_WINDOW"),
+            dict(st={"HIP 1":S(x=12.9,y=10)}),dict(s=[S(x=13.3,y=10,saturated=False)]),
+            dict(o=dict(satellite,exposure_path_px=None)),
+            dict(o=dict(satellite,exposure_path_px=[[10,10]]*4+[[11,10]])),
+            dict(p=dict(precision,used_source_indices=[0])),
+            dict(p=dict(precision,hulls=[[[1,0,-10]]]*2)),
+            dict(extra={"b":obj(row(10))}),
+            dict(s=sources+[S(x=12,y=10,saturated=False)])):
+            with self.subTest(kwargs=kwargs):
+                self.assertEqual(solve(**kwargs)["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
+
+    def test_precision_evidence_final_projection_and_hulls(self):
+        from sagaastro.discovery_motion import local_precision_evidence
+        from importlib.util import find_spec
+        if not all(find_spec(x) for x in ("numpy","scipy")):self.skipTest("geometry dependencies absent")
+        pts=[(0,0),(20,0),(20,20),(0,20),(5,5),(15,15),(1,1),(19,1),(10,19)]
+        sources=[S(x=x,y=y) for x,y in pts];stars={str(i):S(x=x,y=y) for i,(x,y) in enumerate(pts)}
+        matches=[dict(source_index=i,catalog_id=str(i)) for i in range(len(pts))]
+        r=local_precision_evidence(sources,stars,matches[:6],matches[6:])
+        self.assertIsNotNone(r);self.assertEqual(r["max_reprojection_px"],0.)
+        sources[-1].x+=.6
+        self.assertIsNone(local_precision_evidence(sources,stars,matches[:6],matches[6:]))

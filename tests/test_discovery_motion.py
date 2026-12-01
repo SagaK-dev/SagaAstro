@@ -63,3 +63,5 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(d["sources"][0]["stellar_conflicts"]["count"],12)
         self.assertEqual(len(d["sources"][0]["stellar_conflicts"]["nearest"]),8)
         self.assertEqual(r["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
+
+Tight exact satellite point geometry: preserve the 5px wide candidate/conflict search. Only caller FOV (fixed pinhole), exact caller midpoint, explicit exposure with <=0.25px sampled displacement, one detected source, <=0.5px satellite residual, nearest competing catalog star >3px, no competing moving key, source unused in stellar fit, >=6 training and >=3 withheld final stellar reprojections all <=0.5px, and source inside both stellar convex hulls by >=1px may produce a candidate despite a wide-gate stellar rival. Record basis and evidence; these are fixed heuristic gates, not calibrated uncertainty or independent identification. Unknown time, fitted scale/radial, poor/extrapolated fit, overlapping star, multiple source/moving rivals still abstain. Adversarial near-star-only synthetic negative added using HIP 67494. No real-photo guarantee.

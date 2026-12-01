@@ -218,8 +218,13 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
                 path.append(pixel(b,matrix))
             obj["exposure_path_px"]=path if all(p is not None for p in path) else None
             obj["point_eligible"]=obj["exposure_path_px"] is not None and max(hypot(p[0]-path[2][0],p[1]-path[2][1]) for p in path)<=2.5
-    from .discovery_motion import associate_moving
-    moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW")
+    from .discovery_motion import associate_moving,local_precision_evidence
+    # Only explicit fixed pinhole scale and exact exposure/time may use
+    # tighter geometric separation. No automatic scale/radial model selection.
+    precision=None
+    if start==end and exposure is not None and sat_records and basis=="CALLER_HORIZONTAL_FOV":
+        precision=local_precision_evidence(sources,stellar,fit["training_matches"],fit["withheld_matches"])
+    moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW",precision=precision)
     if exposure is not None and sat_records:
         from .photo_streaks import extract_streaks
         from .discovery_motion import associate_trails
