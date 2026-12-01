@@ -98,7 +98,7 @@ class DiscoveryWindow(tk.Toplevel):
             try:
                 from .catalog import load_catalog
                 from .sky_labels import load_labels
-                from .discovery import discover_photo
+                from .discovery_series import discover_series
                 cat=load_catalog(v["catalog"],v["manifest"]);labels=load_labels(v["labels"],cat) if v["labels"] else None
                 sats=[]
                 if v["satellites"]:
@@ -106,8 +106,7 @@ class DiscoveryWindow(tk.Toplevel):
                     if len(raw)>65536:raise ValueError("TLE list exceeds byte limit")
                     sats=strict_json(raw)
                     if not isinstance(sats,list):raise ValueError("TLE list must be an array")
-                result=[]
-                for p in paths:result.append(discover_photo(p,cat,labels,satellites=sats,**opts))
+                result=discover_series([(p,dict(opts)) for p in paths],cat,labels,satellites=sats)
                 self.results.put(("photos",result,None))
             except Exception as e:self.results.put(("photos",None,str(e)))
         Thread(target=work,daemon=True).start();self.after(100,self.poll)
@@ -130,7 +129,9 @@ class DiscoveryWindow(tk.Toplevel):
         _,r=current;kind=self.filter.get()
         for i,row in enumerate(r["items"]):
             if kind=="ALL" or row["kind"]==kind:self.table.insert("","end",iid=str(i),values=(row["name"],row["kind"],row["status"]))
-        self.status.set(f"{r['source']}: {r['status']} | {len(r['items'])} entries | {len(r['sample_utc'])} sampled times (not continuous).")
+        recovery=r.get("series_recovery",{}).get("status")
+        suffix=f" | Cross-photo: {recovery}" if recovery else ""
+        self.status.set(f"{r['source']}: {r['status']} | {len(r['items'])} entries | {len(r['sample_utc'])} sampled times (not continuous)."+suffix)
         self.render()
     def clear(self):
         self.table.selection_remove(*self.table.selection());self.render()

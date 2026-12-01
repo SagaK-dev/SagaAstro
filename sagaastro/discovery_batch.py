@@ -1,4 +1,4 @@
-"""Reproducible offline discovery for independent per-photo time windows."""
+"""Reproducible offline discovery with per-photo time windows and scale proposals."""
 from pathlib import Path
 from hashlib import file_digest,sha256
 from importlib.metadata import version
@@ -6,7 +6,8 @@ import json
 from .verify import _regular,_json,strict_json,MAX_JSON
 from .catalog import load_catalog
 from .sky_labels import load_labels
-from .discovery import discover_photo,render_selection
+from .discovery import render_selection
+from .discovery_series import discover_series
 from .astronomy import _utc
 
 CANDIDATE={"GEOMETRIC_POINT_CANDIDATE","GEOMETRIC_LINE_CANDIDATE","PATTERN_CANDIDATE","SAMPLED_POINT_COINCIDENCE"}
@@ -59,9 +60,9 @@ def run_batch(configuration,output):
     root=Path(output)
     root.mkdir(parents=True,exist_ok=False)
     rows=[];by_target={};total=0
-    for i,(p,h,item) in enumerate(photos,1):
-        opts={k:v for k,v in item.items() if k!="file"}
-        image,r=discover_photo(p,cat,labels,**cfg["site"],**opts,satellites=sats,allow_prediction=cfg["allow_prediction"])
+    series=discover_series([(p,{k:v for k,v in item.items() if k!="file"}) for p,_,item in photos],
+        cat,labels,**cfg["site"],satellites=sats,allow_prediction=cfg["allow_prediction"])
+    for i,((p,h,item),(image,r)) in enumerate(zip(photos,series),1):
         if r["source_sha256"]!=h:raise ValueError("photo changed during analysis")
         selected=[x["key"] for x in r["items"] if x["status"] in CANDIDATE]
         out=render_selection(image,r,selected)
