@@ -17,6 +17,7 @@ from .optics import horizontal_to_enu,enu_to_horizontal
 from .matching import associate,PredictedPoint
 from .photo_input import load_photo,SUFFIXES
 from .photo_attitude import solve_photo_attitude
+from .sky_index import build_index
 from .ephemeris import BODIES,solar_system
 from .target_search import number
 from .verify import strict_json,_regular
@@ -70,9 +71,13 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     # Include below-horizon directions in the seed because approximate time
     # may put an actually photographed star below the representative horizon.
     refs=initial["stars"]
+    # Build once per image; all catalog stars still compete at the pixel gate.
+    # Limit seed subset to bright stars to bound dense triangle indexing.
+    seed_limit=min(len(refs),1500)
+    index=build_index(refs[:seed_limit],max_stars=5000,neighbors=10,radius_deg=45,triangle_gate_deg=.10,max_triangles=200000)
     trials=[];passed=[]
     for camera,basis in camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov):
-        fit=solve_photo_attitude(image,camera,refs,gate_px=5)
+        fit=solve_photo_attitude(image,camera,refs,gate_px=5,shared_index=index,seed_catalog_limit=seed_limit)
         trials.append(dict(focal_px=camera.focal_px,basis=basis,status=fit["diagnostic"],
             withheld_matches=len(fit["withheld_matches"])))
         if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS":passed.append((camera,basis,fit))
@@ -81,7 +86,8 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         site=dict(latitude_deg=coords[0],longitude_deg=coords[1],height_m=coords[2]),direction_hint_deg=azimuth_deg,
         direction_tolerance_deg=tol,trials=trials,catalog=catalog.metadata,label_provenance=labels["provenance"] if labels else None,
         time_status="CALLER_WINDOW_UNVERIFIED",identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
-        sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",items=[])
+        sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",seed_catalog_count=seed_limit,
+        full_reference_count=len(refs),astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
     if len(passed)!=1:
         report["status"]="AMBIGUOUS_SCALE_HYPOTHESES" if passed else "ALIGNMENT_UNRESOLVED"
         return image,report
@@ -100,7 +106,9 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         matrix=u@d@vt@rotation
         center=enu_to_horizontal(matrix[:,2])
         az=center["azimuth_deg"]
-        match=center["altitude_deg"]>=0 and (azimuth_deg is None or az is None or abs((az-azimuth_deg+180)%360-180)<=tol)
+        # Optical axis below the horizon can still include stars. Direction
+        # hint only constrains azimuth; undefined zenith azimuth is not a match.
+        match=azimuth_deg is None or (az is not None and abs((az-azimuth_deg+180)%360-180)<=tol)
         snapshots.append((t,matrix,center,match,rows))
     report["direction_samples"]=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in snapshots]
     eligible=[x for x in snapshots if x[3]]
@@ -140,11 +148,8 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
             b=satellite_direction(sat,t,*coords,allow_prediction=allow_prediction);p=pixel(b,matrix)
             key="SATELLITE:"+str(sat.satnum)
             moving.setdefault(key,dict(kind="SATELLITE",name=row["name"],samples=[],tle_sha256=digest,source=row["source"]))["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status=b["status"] if p is None else "PREDICTED"))
-    # Suppress apparent star matches near sampled moving object predictions.
-    moving_pixels=[s["pixel_xy"] for obj in moving.values() for s in obj["samples"] if s["pixel_xy"] is not None]
-    for item in items:
-        if item["source_index"] is not None and any(hypot(p[0]-item["detected_points"][0][0],p[1]-item["detected_points"][0][1])<=5 for p in moving_pixels):
-            item.update(status="AMBIGUOUS_MOVING_OBJECT_OVERLAP",detected_points=[],source_index=None)
+    from .discovery_motion import associate_moving
+    moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW")
     groups={}
     for e in labels["segments"] if labels else []:
         if e["a"] in stellar and e["b"] in stellar:
@@ -158,10 +163,10 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
             status="PATTERN_CANDIDATE" if supported else "PREDICTED_PATTERN_ONLY",
             points=[[stellar[i].x,stellar[i].y] for i in sorted(ids)],segments=[e[2] for e in edges],
             detected_points=[],matched_star_count=len(ids&matched),supported_segment_count=supported))
-    for key,obj in moving.items():
-        pts=[s["pixel_xy"] for s in obj["samples"] if s["pixel_xy"] is not None]
-        if not pts:continue
-        items.append(dict(key=key,**obj,status="SAMPLED_PREDICTION_ONLY",points=pts,segments=[],detected_points=[]))
+    # Keep every supplied satellite in diagnostics, even if no sampled pass.
+    # Only in-view solar bodies belong in the discovery list.
+    report["moving_diagnostics"]=moving_items
+    items.extend(x for x in moving_items if x["points"] or x["kind"]=="SATELLITE")
     report["items"]=sorted(items,key=lambda a:(a["kind"],a["name"].casefold(),a["key"]))
     report["satellite_catalog_scope"]="LOCAL_TLE_LIST_ONLY";report["moving_object_identity"]="NOT_ESTABLISHED"
     return image,report

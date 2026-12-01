@@ -40,7 +40,7 @@ class DiscoveryTests(unittest.TestCase):
             pattern=next(x for x in r["items"] if x["kind"]=="CONSTELLATION")
             self.assertEqual(pattern["status"],"PATTERN_CANDIDATE")
             self.assertEqual(len(pattern["segments"]),2)
-            self.assertTrue(any(x["kind"]=="SATELLITE" and x["status"]=="SAMPLED_PREDICTION_ONLY" for x in r["items"]))
+            self.assertTrue(any(x["kind"]=="SATELLITE" and x["status"] in ("SAMPLED_POINT_COINCIDENCE","SAMPLED_PREDICTION_ONLY","AMBIGUOUS_MOVING_ASSOCIATION") for x in r["items"]))
             blank=render_selection(image,r,[])
             selected=render_selection(image,r,[pattern["key"]])
             self.assertFalse(np.array_equal(blank,selected))

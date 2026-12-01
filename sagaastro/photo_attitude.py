@@ -11,7 +11,7 @@ from .matching import PredictedPoint,associate
 from .alignment import Correspondence,fit_attitude
 from .sky_index import build_index,solve_index
 
-def solve_photo_attitude(image,camera,references,*,gate_px=5):
+def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,seed_catalog_limit=None):
     import numpy as np
     extraction=extract_sources(image)
     sources=extraction.pop("sources")
@@ -34,8 +34,10 @@ def solve_photo_attitude(image,camera,references,*,gate_px=5):
     if len(refs)<6:return fail("INSUFFICIENT_REFERENCE_STARS")
     if len(refs)>5000:return fail("SOLVER_CATALOG_LIMIT")
     try:
-        index=build_index(refs,max_stars=5000,neighbors=10,radius_deg=45,
+        seed_refs=refs if seed_catalog_limit is None else refs[:seed_catalog_limit]
+        index=shared_index if shared_index is not None else build_index(seed_refs,max_stars=5000,neighbors=10,radius_deg=45,
             triangle_gate_deg=.10,max_triangles=200000)
+        if tuple(index.ids)!=tuple(r['id'] for r in seed_refs):raise ValueError('shared index catalog mismatch')
         report["index_parameters"]=dict(index.parameters,omitted_triangles=index.omitted_triangles)
         seed=solve_index(index,camera,[sources[i] for i in seed_ids],match_gate_deg=.18,max_hypotheses=4096)
     except ValueError as e:

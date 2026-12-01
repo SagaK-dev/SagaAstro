@@ -119,3 +119,5 @@ P0 known-intrinsics model builder and result alignment status added. GUI smoke e
 Previous 0742966 run 46600221664 completed success. Added experimental rough-window automatic discovery engine and selective overlay. CI pending; no actual data acceptance.
 
 Added multi-photo discovery GUI, local reference importer and dedicated synthetic discovery tests. CI pending. Real catalog and photos not yet evaluated.
+
+67df979 run 46601741838 completed success, discovery GUI and 3 discovery tests passed. P0 algorithm review: shared seed index, explicit motion candidate conflict graph and negative sample diagnostics added. Latest CI pending.

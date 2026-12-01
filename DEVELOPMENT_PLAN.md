@@ -135,3 +135,5 @@ P0 strengthen orientation-free validation with changing raster orientation and f
 User priority expanded: rough date/time/direction camera-photo discovery, candidate constellation/star/body/satellite list and selection-driven overlay. First bounded engine implemented; next desktop workflow and actual reference data imports; no all-sky/time completeness claim.
 
 P0 discovery GUI and local HYG/Western importer implemented. Next measured scale/time search coverage, real catalog integration and independent actual camera photo acceptance.
+
+P0 algorithm only: optimize seed search, distinguish sampled motion coincidence from exact-time candidate, explicit abstention. Continuous scale search and satellite temporal coverage remain open; actual data acceptance not yet established.
