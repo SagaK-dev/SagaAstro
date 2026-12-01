@@ -127,3 +127,5 @@ Use `python -m sagaastro.live_sky_check sky.json --db profiles.sqlite3 --profile
 Experimental post-session candidate morphology: `python -m sagaastro.candidate_classification SESSION OUTPUT.json` (see CLASSIFICATION.md). No physical identity or validated accuracy; source timing restrictions apply.
 
 Classification review: use history Classify tracks or CLI; `sagaastro.classification_evaluation` measures agreement on explicitly complete caller-reviewed existing tracks, not detection recall. See CLASSIFICATION.md.
+
+**P0 (user priority): specified-target search across multiple photographs.** `python -m sagaastro.target_search search.json output` for catalog stars, solar-system bodies and local TLE satellite geometric candidates. See TARGET_SEARCH.md. No confirmed identity.

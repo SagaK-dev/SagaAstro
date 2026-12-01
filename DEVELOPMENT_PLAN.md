@@ -118,3 +118,6 @@ Experimental offline track candidate classification; strict PTS, censoring and a
 Classification evaluation and history export added; next independently labeled real observations, false positives per reviewed hour and calibrated operating thresholds. No automatic rejection or confirmed identity.
 
 Evidence-linked review template and archive coverage added. Independent real human labels and real-camera exposure timing are still required before operational use.
+
+## Current highest priority (user change)
+P0: multiple-photo specified-target search, including stars, solar-system bodies and artificial satellites. Other enhancements are subordinate. Implemented bounded offline prior-guided search, per-photo midpoint/exposure, local TLE SGP4 and conservative point/line association. Next full synthetic/independent coordinate regressions, desktop workflow, real photo acceptance, automatic plate solving and historical TLE provenance. Do not mark goal complete without actual labeled observations.

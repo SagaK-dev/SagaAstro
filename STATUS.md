@@ -103,3 +103,5 @@ Previous dccef02 run 46429870067 completed 29 success, 1 cancelled (macOS Python
 Added track-label agreement evaluation, conservative pending-gap context and history GUI classification export. Dedicated generated-video/PyAV/Tk smoke pending CI.
 
 b25d54f run 46593657875 completed 30/30, Ubuntu astronomy 266 discovered/264 passed/2 optional skips. Added archived-frame overlap/manifest binding and blank review template, latest CI pending.
+
+P0 changed to multi-photo specified-target search. Added local TLE SGP4 direction and prior-guided per-image search/report; CI pending. Actual observations not validated.

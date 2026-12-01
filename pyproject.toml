@@ -14,6 +14,7 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 [project.optional-dependencies]
 video = ["numpy>=1.26,<3", "opencv-python>=4.10,<5"]
 pts = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "av>=14,<18"]
+satellite = ["astropy>=7.0,<8", "sgp4>=2.23,<3", "numpy>=1.26,<3"]
 astro = ["astropy>=7.0,<8", "numpy>=1.26,<3", "scipy>=1.13,<2"]
 photo = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13"]
 heif = ["numpy>=1.26,<3", "opencv-python>=4.10,<5", "Pillow>=10.4,<13", "pillow-heif>=1.0,<2"]
@@ -28,6 +29,7 @@ sagaastro-verify = "sagaastro.verify:main"
 sagaastro-sky = "sagaastro.sky:main"
 sagaastro-photo = "sagaastro.photo:main"
 sagaastro-history = "sagaastro.history:main"
+sagaastro-target-search = "sagaastro.target_search:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "sagaastro.__version__"}

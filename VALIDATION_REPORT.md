@@ -124,3 +124,5 @@ Live sky integration smoke checks source-raster projected synthetic catalog star
 Classification evaluation regressions cover abstention/unknown truth, exact coverage and class-specific counts. Dedicated generated video smoke checks rule result, decoder restriction, nonmutation, GUI export and label/report alteration rejection. New CI pending; no real observations.
 
 46593657875 completed 30/30; Ubuntu astronomy 142457355386 266 discovered/264 passed/2 optional skips, morphology and abstention tests passed. Added archived frame overlap, manifest hashes and blank label template rejection smoke; new CI pending.
+
+46594164811 completed success (previous classification). New multi-photo target search and satellite module pending dedicated tests; no empirical identity or accuracy claim.
