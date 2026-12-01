@@ -145,3 +145,5 @@ ba8264f 46621606149 target-search-smoke 142552494645 passed 28 cases incl 3 radi
 46622037729 macOS video job 142554021409 failed test_bounded_samples (omitted_samples=0). Previous test assumed thread scheduling within .12 s; changed test to wait for an actual periodic sample with a bounded 5 s timeout, preserving all accounting assertions. Production resource monitor unchanged. New CI pending.
 
 P0: bounded competing focal assignments (maximum four), fixed seed split and held-out pixel gate for each. No truncation, unique pass with at least three withheld associations required; unresolved competitor or multiple passing assignments abstain. Holdout is model selection, not independent validation. Unknown radial proposal remains pending. New CI pending.
+
+P0: unique coarse focal assignments with >=6 seed identities can initialize the existing local rotation/focal/k1 recovery after the undistorted pair fit fails. The coarse solution is never published; accepted radial fit must satisfy existing seed coverage, conditioning, withheld residual, inverse-domain and final association gates. No fallback on ambiguous or budget-limited searches. New CI pending.

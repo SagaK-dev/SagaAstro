@@ -69,3 +69,24 @@ class FocalTests(unittest.TestCase):
                 self.assertEqual(choice is not None,selected)
                 self.assertEqual(diagnostic["independent_validation"],"NOT_RUN")
                 self.assertEqual(len(trials),2)
+
+    def test_radial_focal_initializer_never_published_without_radial_gate(self):
+        from unittest.mock import patch
+        from sagaastro.focal_search import resolve_radial_focal
+        image,refs,index=self.fixture()
+        proposal=dict(focal_px=267.3,proposal_kind="COARSE_RADIAL_INITIALIZER")
+        report=dict(status="RADIAL_FOCAL_PROPOSAL_ONLY",proposal=proposal)
+        fit=dict(diagnostic="WITHHELD_RESIDUAL_GATE_PASS",training_matches=[{}]*6,
+            withheld_matches=[{}]*3,seed=dict(status="HYPOTHESIS_ONLY"))
+        with patch("sagaastro.photo_attitude.solve_photo_attitude",return_value=fit):
+            with patch("sagaastro.radial_refinement.recover_radial",return_value=(None,dict(status="RADIAL_FIT_REJECTED"))):
+                choice,diagnostic,trials=resolve_radial_focal(image,index,refs,report,seed_catalog_limit=len(refs))
+        self.assertIsNone(choice)
+        self.assertEqual(diagnostic["status"],"RADIAL_FOCAL_RECOVERY_UNRESOLVED")
+        self.assertEqual(trials[0]["radial_recovery"]["status"],"RADIAL_FIT_REJECTED")
+        with patch("sagaastro.photo_attitude.solve_photo_attitude",return_value=dict(fit,seed=None)):
+            with patch("sagaastro.radial_refinement.recover_radial") as recover:
+                choice,diagnostic,_=resolve_radial_focal(image,index,refs,report,seed_catalog_limit=len(refs))
+                recover.assert_not_called()
+        self.assertIsNone(choice)
+        self.assertEqual(diagnostic["status"],"RADIAL_FOCAL_INITIALIZER_REJECTED")

@@ -87,6 +87,16 @@ def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
     ranked=sorted(candidates.items(),key=lambda kv:(-len(kv[0]),kv[1][0],kv[0]))
     pairs,(_,f)=ranked[0]
     # Keep near-support distinct assignments; subsets do not add a rival.
+    def pack(pairs,focal,*,kind,rms=None):
+        a,b=np.asarray(pairs).T;world=index.vectors[b];points=xy[a]
+        cam=rays(focal,points)
+        u,_,vt=np.linalg.svd(world.T@cam)
+        d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
+        rot=u@d@vt
+        return dict(focal_px=focal*w,seed_matches=len(pairs),seed_pair_rms_deg=rms,
+            proposal_kind=kind,seed_source_indices=seed_ids,
+            seed=dict(status="HYPOTHESIS_ONLY",best=dict(rotation_camera_to_enu=rot.tolist(),
+                associations=[dict(source_index=int(a),catalog_id=index.ids[b]) for a,b in pairs])))
     def refine(pairs,f):
         a,b=np.asarray(pairs).T;world=index.vectors[b];points=xy[a]
         i,j=np.triu_indices(len(a),1)
@@ -96,16 +106,8 @@ def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
             return np.arccos(np.clip(np.sum(cam[i]*cam[j],axis=1),-1,1))-target
         fit=least_squares(residual,[f],bounds=([lo],[hi]),max_nfev=100)
         if not fit.success or not lo<float(fit.x[0])<hi or np.max(np.abs(residual(fit.x)))>gate:return None
-        focal=float(fit.x[0])
-        cam=rays(focal,points)
-        u,_,vt=np.linalg.svd(world.T@cam)
-        d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
-        rot=u@d@vt
-        return dict(focal_px=focal*w,seed_matches=len(pairs),
-            seed_pair_rms_deg=float(np.degrees(np.sqrt(np.mean(residual(fit.x)**2)))),
-            seed_source_indices=seed_ids,
-            seed=dict(status="HYPOTHESIS_ONLY",best=dict(rotation_camera_to_enu=rot.tolist(),
-                associations=[dict(source_index=int(a),catalog_id=index.ids[b]) for a,b in pairs])))
+        return pack(pairs,float(fit.x[0]),kind="REFINED_PINHOLE",
+            rms=float(np.degrees(np.sqrt(np.mean(residual(fit.x)**2)))))
     rivals=[]
     for assignment,(_,scale) in ranked:
         if len(assignment)<len(pairs)-1:break
@@ -120,8 +122,14 @@ def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
             return result("COMPETING_FOCAL_REFINEMENT_UNRESOLVED",competitor_count=len(rivals))
         return result("COMPETING_FOCAL_PROPOSALS",competitor_count=len(rivals),proposals=proposals)
     proposal=refine(pairs,f)
-    if proposal is None:return result("FOCAL_REFINEMENT_UNRESOLVED")
-    return result("FOCAL_PROPOSAL_ONLY",**{k:v for k,v in proposal.items() if k not in ("seed","seed_source_indices")})
+    if proposal is None:
+        # A unique, sufficiently supported coarse pinhole assignment can
+        # initialize a local radial fit. Never publish the coarse model.
+        if include_competitors and len(pairs)>=6 and lo<f<hi:
+            return result("RADIAL_FOCAL_PROPOSAL_ONLY",
+                proposal=pack(pairs,f,kind="COARSE_RADIAL_INITIALIZER"))
+        return result("FOCAL_REFINEMENT_UNRESOLVED")
+    return result("FOCAL_PROPOSAL_ONLY",**{k:v for k,v in proposal.items() if k not in ("seed","seed_source_indices","proposal_kind")})
 
 def proposal_camera(image,index,*,include_competitors=False):
     report=estimate_focal(image,index,include_competitors=include_competitors)
@@ -169,3 +177,33 @@ def resolve_competing_focal(image,index,references,report,*,seed_catalog_limit):
     else:
         diagnostic["status"]="COMPETING_FOCAL_NO_UNIQUE_PASS"
     return None,diagnostic,trials
+
+def resolve_radial_focal(image,index,references,report,*,seed_catalog_limit):
+    """Recover a unique seed after the undistorted focal fit fails.
+
+    The initializer is never an accepted calibration. The existing radial
+    fitter must meet its training/withheld and association preservation gates.
+    """
+    from .photo_attitude import solve_photo_attitude
+    from .radial_refinement import recover_radial
+    if report.get("status")!="RADIAL_FOCAL_PROPOSAL_ONLY":
+        raise ValueError("radial focal initializer required")
+    proposal=report["proposal"];h,w=image.shape[:2]
+    camera=DistortedCamera(proposal["focal_px"],(w-1)/2,(h-1)/2,max_theta_deg=85)
+    fit=solve_photo_attitude(image,camera,references,gate_px=2.,shared_index=index,
+        seed_catalog_limit=seed_catalog_limit,_focal_proposal=proposal)
+    trial=dict(focal_px=camera.focal_px,basis="COARSE_RADIAL_FOCAL_INITIALIZER",
+        status=fit["diagnostic"],seed_catalog_count=seed_catalog_limit,
+        training_matches=len(fit["training_matches"]),withheld_matches=len(fit["withheld_matches"]),seed=fit["seed"])
+    diagnostic=dict(report,independent_validation="NOT_RUN")
+    if not fit.get("seed") or fit["seed"]["status"]!="HYPOTHESIS_ONLY":
+        diagnostic["status"]="RADIAL_FOCAL_INITIALIZER_REJECTED"
+        return None,diagnostic,[trial]
+    recovered,radial=recover_radial(camera,fit,references,w,h)
+    trial["radial_recovery"]=radial
+    if recovered is None:
+        diagnostic["status"]="RADIAL_FOCAL_RECOVERY_UNRESOLVED"
+        return None,diagnostic,[trial]
+    refined,updated=recovered
+    diagnostic["status"]="RADIAL_FOCAL_RECOVERY_SELECTED"
+    return (refined,"LOCAL_RADIAL_FOCAL_RECOVERY",updated),diagnostic,[trial]

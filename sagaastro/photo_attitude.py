@@ -54,8 +54,9 @@ def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,s
                 or any(type(i) is not int or not 0<=i<len(seed_ids) for i in a)
                 or not set(b)<=set(index.ids)):
                 return fail("INVALID_FOCAL_SEED")
-            report["method"]="COMPETING_FOCAL_FIXED_SEED_V1"
-            report["holdout_used_for_model_selection"]=True
+            radial=_focal_proposal.get("proposal_kind")=="COARSE_RADIAL_INITIALIZER"
+            report["method"]="RADIAL_FOCAL_FIXED_SEED_V1" if radial else "COMPETING_FOCAL_FIXED_SEED_V1"
+            report["holdout_used_for_model_selection"]=not radial
     except ValueError as e:
         report["reason"]=str(e);return fail("SEED_SEARCH_UNRESOLVED")
     report["seed"]=seed

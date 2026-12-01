@@ -100,6 +100,12 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
                 trials.extend(checks)
                 if selected is not None:passed.append(selected)
                 break
+            if focal_diagnostic["status"]=="RADIAL_FOCAL_PROPOSAL_ONLY":
+                from .focal_search import resolve_radial_focal
+                selected,focal_diagnostic,checks=resolve_radial_focal(image,index,refs,focal_diagnostic,seed_catalog_limit=seed_limit)
+                trials.extend(checks)
+                if selected is not None:passed.append(selected)
+                break
             if camera is None:
                 trials.append(dict(seed_catalog_count=seed_limit,status=focal_diagnostic["status"],focal_px=None,basis="CONTINUOUS_PINHOLE_FOCAL_PROPOSAL",withheld_matches=0))
                 if focal_diagnostic["status"]!="NO_FOCAL_CONSENSUS":break
