@@ -129,7 +129,23 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope,precisi
                     # at an explicit epoch. Never claim an inferred timestamp.
                     status="SAMPLED_POINT_COINCIDENCE";detected=[[sources[i].x,sources[i].y]]
                     match=dict(source_index=i,sampled_matches=hits[i])
+        # Retain *unselected* wide-gate evidence only for a single nonstellar
+        # point with satellite-only rivals. A sequence must evaluate these
+        # rival paths, not reinterpret them as individual photo detections.
+        hypothesis=None
+        free=[e for e in evidence if not e["stellar_conflicts"]["count"]]
+        if (obj["kind"]=="SATELLITE" and obj.get("point_eligible",True)
+            and not obj.get("window_budget_unresolved") and len(free)==1
+            and (key in long_keys or len(evidence)==1)
+            and status in ("AMBIGUOUS_MOVING_ASSOCIATION","SAMPLED_POINT_COINCIDENCE","GEOMETRIC_POINT_CANDIDATE","SAMPLED_PREDICTION_ONLY")):
+            e=free[0];i=e["source_index"]
+            if all(k in moving and moving[k]["kind"]=="SATELLITE" and moving[k].get("point_eligible",True)
+                   and not moving[k].get("window_budget_unresolved") for k in e["other_moving_keys"]):
+                hypothesis=dict(policy="SINGLE_NONSTELLAR_SATELLITE_ONLY_WIDE_GATE_V1",source_index=i,
+                    point=e["point"],stellar_conflict_count=0,other_moving_keys=e["other_moving_keys"],
+                    sampled_matches=hits[i],gate_px=gate)
         result.append(dict(key=key,**obj,status=status,points=pts,segments=[],detected_points=detected,
+                           sequence_point_hypothesis=hypothesis,
                            association=match,point_association_diagnostics=diagnostics,
                            identity="NOT_ESTABLISHED",time_solution="NOT_ESTABLISHED"))
     return result

@@ -106,3 +106,61 @@ class LongSequenceTests(unittest.TestCase):
         self.assertEqual(correlate_satellite_sequence([a,b],cfg((10,10)))["status"],"NO_COMPLETE_SAMPLED_SEQUENCE")
         b=long_report(2,sat("SATELLITE:1",[11],sha="different"))
         self.assertEqual(correlate_satellite_sequence([a,b],cfg((10,10)))["status"],"NO_COMPLETE_SAMPLED_SEQUENCE")
+
+
+def hypothesis(item,other=(),residual=0.):
+    item=dict(item)
+    point=item["detected_points"][0]
+    item["samples"]=[dict(s,pixel_xy=[point[0]+residual,point[1]]) for s in item["samples"]]
+    item["sequence_point_hypothesis"]=dict(policy="SINGLE_NONSTELLAR_SATELLITE_ONLY_WIDE_GATE_V1",
+        source_index=0,point=point,stellar_conflict_count=0,other_moving_keys=list(other),
+        sampled_matches=[dict(utc=s["utc"],residual_px=residual) for s in item["samples"]],gate_px=5.)
+    item["association"]=dict(sampled_matches=item["sequence_point_hypothesis"]["sampled_matches"])
+    return item
+
+class CompetitionTests(unittest.TestCase):
+    def frames(self,rival_times=(12,32),rival_residual=3.):
+        a,b="SATELLITE:1","SATELLITE:2"
+        # Both catalog IDs evaluated in every frame; first frame is anchor.
+        first=report(1,hypothesis(sat(a,[1])),dict(sat(b,[],status="SAMPLED_PREDICTION_ONLY"),detected_points=[]))
+        middle=report(2,hypothesis(sat(a,[11],status="AMBIGUOUS_MOVING_ASSOCIATION"),[b]),
+            hypothesis(sat(b,[rival_times[0]],status="AMBIGUOUS_MOVING_ASSOCIATION"),[a],rival_residual))
+        last=report(3,hypothesis(sat(a,[21],status="AMBIGUOUS_MOVING_ASSOCIATION"),[b]),
+            hypothesis(sat(b,[rival_times[1]],status="AMBIGUOUS_MOVING_ASSOCIATION"),[a],rival_residual))
+        return [first,middle,last]
+
+    def test_anchored_recovery_preserves_per_photo_status(self):
+        rows=self.frames()
+        out=correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        self.assertEqual(out["status"],"UNIQUE_ANCHORED_SAMPLED_COMPETITION_CANDIDATE")
+        self.assertEqual(out["candidate_keys"],["SATELLITE:1"])
+        self.assertEqual(rows[1]["items"][0]["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
+        self.assertEqual(out["identity"],"NOT_ESTABLISHED")
+
+    def test_wide_rival_blocks_even_if_tight_gate_fails(self):
+        rows=self.frames((11,21))
+        rows[0]["items"][1]=hypothesis(sat("SATELLITE:2",[1]),residual=3.)
+        out=correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        self.assertEqual(out["status"],"COMPETING_WIDE_GATE_SEQUENCES")
+        self.assertEqual(out["candidate_keys"],[])
+
+    def test_missing_anchor_or_unrepresented_rival_blocks(self):
+        rows=self.frames()
+        rows[0]["items"][0]["status"]="AMBIGUOUS_MOVING_ASSOCIATION"
+        out=correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        self.assertEqual(out["competition_resolution"]["status"],"NO_ANCHORED_UNIQUE_COMPETITION_CANDIDATE")
+        rows=self.frames();rows[1]["items"][1].pop("sequence_point_hypothesis")
+        out=correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        self.assertEqual(out["competition_resolution"]["status"],"UNREPRESENTED_COMPETING_HYPOTHESIS")
+        self.assertEqual(out["candidate_keys"],[])
+
+    def test_sample_tampering_and_alignment_diagnostics(self):
+        rows=self.frames()
+        rows[1]["items"][0]["sequence_point_hypothesis"]["sampled_matches"][0]["residual_px"]=1.
+        with self.assertRaises(ValueError):correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        a=long_report(1,sat("SATELLITE:1",[1]))
+        b=long_report(2,sat("SATELLITE:1",[11]))
+        b["status"]="ALIGNMENT_UNRESOLVED"
+        out=correlate_satellite_sequence([a,b],cfg((10,10)))
+        self.assertEqual(out["status"],"SEQUENCE_ALIGNMENT_UNRESOLVED")
+        self.assertEqual(out["unresolved_long_window_alignment_photos"],[2])

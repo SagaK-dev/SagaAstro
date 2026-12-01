@@ -165,3 +165,5 @@ ISS point conflict traced to HIP 67494 at 3.289px vs satellite residual 0.040px.
 P0 long satellite window implementation added: vectorized bounded 4h grid and exact local resampling, conservative nonstellar coincidence policy. No continuous pass completeness or independent validation. New CI pending.
 
 P0 long-window sequence integration implemented, mixed scope support and explicit unresolved budget status; unit and integrated tests pending. No promotion of ambiguous per-image evidence.
+
+P0 anchored satellite-only competition sequence implemented with broad rival path exclusion and narrow candidate/anchor requirement. New CI pending; no observed-sky validation.

@@ -29,7 +29,7 @@ def validate_sequence(config,n):
 def _long_budget_state(report):
     """Validate bounded search metadata; never treat overflow as a rejection."""
     if report.get("satellite_sampling_scope")!=LONG_SCOPE:return False
-    if report.get("status")!="CANDIDATE_LIST_AVAILABLE":return True
+    if report.get("status")!="CANDIDATE_LIST_AVAILABLE":return False
     audit=report.get("satellite_long_window")
     if not isinstance(audit,dict):raise ValueError("missing long-window search audit")
     c,r=audit["coarse_total"],audit["refined_total"]
@@ -106,8 +106,10 @@ def correlate_satellite_sequence(reports,config):
         continuous_coverage="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         coverage="SUPPLIED_TLES_AND_ACCEPTED_POINT_SAMPLES_ONLY")
     unresolved_photos=[i+1 for i,r in enumerate(reports) if _long_budget_state(r)]
+    alignment_unresolved=[i+1 for i,r in enumerate(reports) if r.get("satellite_sampling_scope")==LONG_SCOPE
+                          and r.get("status")!="CANDIDATE_LIST_AVAILABLE"]
     base.update(photo_sampling_scopes=[r.get("satellite_sampling_scope") for r in reports],
-        unresolved_long_window_photos=unresolved_photos)
+        unresolved_long_window_photos=unresolved_photos,unresolved_long_window_alignment_photos=alignment_unresolved)
     by_photo=[]
     for r in reports:
         sats={}
@@ -138,9 +140,98 @@ def correlate_satellite_sequence(reports,config):
                 for i,ids in enumerate(viable)]
         trials.append(trial)
     passed=[x["key"] for x in trials if x["compatible_path_count"]]
+    # Additional cross-photo inference is allowed only when the same supplied
+    # satellite catalog was evaluated in every photo. Legacy accepted-point
+    # correlation remains available when no ambiguous recovery is requested.
+    competition=_resolve_competition(reports,by_photo,gaps) if not (unresolved_photos or alignment_unresolved) else None
+    base["competition_resolution"]=competition
     # An unfinished broad search may hide a competing complete sequence.
     # Preserve diagnostics but do not publish a unique/selected sequence.
-    status=("SEQUENCE_SEARCH_BUDGET_UNRESOLVED" if unresolved_photos else
+    status=("SEQUENCE_ALIGNMENT_UNRESOLVED" if alignment_unresolved else
+            "SEQUENCE_SEARCH_BUDGET_UNRESOLVED" if unresolved_photos else
             "UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" if len(passed)==1 else
             "COMPETING_SAMPLED_SEQUENCES" if passed else "NO_COMPLETE_SAMPLED_SEQUENCE")
-    return dict(base,status=status,candidate_keys=[] if unresolved_photos else passed,trials=trials)
+    if competition and competition["status"]=="UNIQUE_ANCHORED_SAMPLED_COMPETITION_CANDIDATE":
+        status=competition["status"];passed=competition["candidate_keys"]
+    elif competition and competition["status"]=="COMPETING_WIDE_GATE_SEQUENCES":
+        status=competition["status"];passed=[]
+    return dict(base,status=status,candidate_keys=[] if unresolved_photos or alignment_unresolved else passed,trials=trials)
+
+
+def _wide_hypothesis(report,item):
+    """Validate full retained wide-gate evidence against sampled pixels."""
+    if report.get("status")!="CANDIDATE_LIST_AVAILABLE" or report.get("satellite_sampling_scope") not in SCOPES:return None
+    h=item.get("sequence_point_hypothesis")
+    if h is None:return None
+    if (h.get("policy")!="SINGLE_NONSTELLAR_SATELLITE_ONLY_WIDE_GATE_V1" or
+        h.get("gate_px")!=5. or h.get("stellar_conflict_count")!=0 or
+        not item.get("point_eligible",True) or item.get("window_budget_unresolved") or
+        item["status"] not in POINT_STATES|{"AMBIGUOUS_MOVING_ASSOCIATION","SAMPLED_PREDICTION_ONLY"}):
+        return None
+    point=h["point"];i=h["source_index"]
+    if type(i) is not int or i<0 or len(point)!=2 or any(type(v) not in (int,float) or not isfinite(v) for v in point):
+        raise ValueError("invalid sequence hypothesis point")
+    limit=MAX_SAMPLES
+    if report["satellite_sampling_scope"]==LONG_SCOPE:
+        a=item["window_search"];c,r=a["coarse_count"],a["refined_count"]
+        if (a["method"]!=LONG_SCOPE or a["refinement"]["truncated"] or
+            type(c) is not int or type(r) is not int or not 1<=c<=COARSE_TOTAL or not 0<=r<=REFINE_TOTAL
+            or c+r!=len(item["samples"]) or c>report["satellite_long_window"]["coarse_total"]
+            or r>report["satellite_long_window"]["refined_total"]):return None
+        limit=c+r
+    samples=item["samples"];matches=h["sampled_matches"]
+    if not 1<=len(samples)<=limit or not 1<=len(matches)<=limit:return None
+    from math import hypot
+    start,end=_utc(report["start_utc"]),_utc(report["end_utc"])
+    valid={_utc(s["utc"]):s["pixel_xy"] for s in samples if s["status"]=="PREDICTED" and s["pixel_xy"] is not None}
+    # Check completeness as well as the claimed residual, not just the list.
+    expected={t:hypot(p[0]-point[0],p[1]-point[1]) for t,p in valid.items()}
+    expected={t:e for t,e in expected.items() if e<=5.}
+    observed={}
+    for m in matches:
+        t=_utc(m["utc"]);e=m["residual_px"]
+        if (t in observed or t not in expected or not start<=t<=end or
+            type(e) not in (int,float) or not isfinite(e) or abs(e-expected[t])>1e-8):
+            raise ValueError("invalid wide-gate sample evidence")
+        observed[t]=e
+    if observed.keys()!=expected.keys():raise ValueError("incomplete wide-gate sample evidence")
+    return dict(point=point,source_index=i,rivals=h["other_moving_keys"],samples=sorted(observed.items()))
+
+def _resolve_competition(reports,by_photo,gaps):
+    # Opt in only for actual ambiguous per-image satellite evidence. Require
+    # one independently accepted anchor and all candidate orbit hypotheses.
+    if not any(x["status"]=="AMBIGUOUS_MOVING_ASSOCIATION" and x.get("sequence_point_hypothesis")
+               for s in by_photo for x in s.values()):return None
+    catalogs=[{k:x["tle_sha256"] for k,x in s.items()} for s in by_photo]
+    base=dict(method="ANCHORED_WIDE_GATE_SEQUENCE_V1",identity="NOT_ESTABLISHED",
+        time_solution="NOT_ESTABLISHED",candidate_keys=[],trials=[])
+    if any(c!=catalogs[0] for c in catalogs[1:]):
+        return dict(base,status="DIFFERENT_SATELLITE_CATALOGS")
+    evidence=[{k:_wide_hypothesis(r,x) for k,x in s.items()} for r,s in zip(reports,by_photo)]
+    # A rival that hit the same point but cannot be represented by the
+    # restricted hypothesis policy is unresolved, not disproved.
+    for s,layer in zip(by_photo,evidence):
+        for k,h in layer.items():
+            if h is None:continue
+            for rival in h["rivals"]:
+                other=layer.get(rival)
+                if other is None or other["source_index"]!=h["source_index"] or k not in other["rivals"]:
+                    return dict(base,status="UNREPRESENTED_COMPETING_HYPOTHESIS")
+    for k in sorted(catalogs[0]):
+        hs=[layer[k] for layer in evidence]
+        layers=[h["samples"] if h else [] for h in hs]
+        anchors=[i+1 for i,s in enumerate(by_photo) if s[k]["status"] in POINT_STATES and
+                 hs[i] is not None and _sample_points(reports[i],s[k])]
+        tight=[[(t,e) for t,e in row if e<=RESIDUAL_GATE_PX] for row in layers]
+        wide_count=_paths(layers,gaps)[0] if all(layers) else 0
+        count,viable=_paths(tight,gaps) if all(tight) else (0,[[] for _ in tight])
+        base["trials"].append(dict(key=k,wide_path_count=wide_count,tight_path_count=count,
+            anchor_photos=anchors,photo_sample_counts=[len(x) for x in layers],
+            photos=[dict(photo=i+1,point=hs[i]["point"] if hs[i] else None,
+                compatible_samples=[dict(utc=tight[i][j][0].isoformat(),residual_px=tight[i][j][1]) for j in ids])
+                for i,ids in enumerate(viable)]))
+    wide=[x for x in base["trials"] if x["wide_path_count"]]
+    if len(wide)>1:return dict(base,status="COMPETING_WIDE_GATE_SEQUENCES")
+    if len(wide)==1 and wide[0]["tight_path_count"] and wide[0]["anchor_photos"]:
+        return dict(base,status="UNIQUE_ANCHORED_SAMPLED_COMPETITION_CANDIDATE",candidate_keys=[wide[0]["key"]])
+    return dict(base,status="NO_ANCHORED_UNIQUE_COMPETITION_CANDIDATE")
