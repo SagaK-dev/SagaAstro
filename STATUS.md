@@ -133,3 +133,5 @@ Previous run 46603921652 completed failure: 29 returned jobs success, macOS Pyth
 Added pinned-revision HYG v4.1 real-coordinate synthetic catalog stress job. CI pending; no actual observation acceptance.
 
 46603921652 retry completed success. 46619407492 catalog-stress artifact 15472391408 downloaded and SHA verified; HYG 4000-star synthetic benchmark all four modes 0/24 correct. Explicit FOV seed-pixel conflict; unknown FOV 4096 hypothesis limit. Fixed algorithm heuristics; new CI pending.
+
+7f150b3 catalog-stress 46620014557/142546968480 completed success; artifact 15471438899 downloaded and SHA verified. Same HYG source/subset, 94/96 repeated star instances correct and 0 FP (50deg 23/24 twice; 70deg 24/24 twice). Added pinned-fixture regression gate; newest CI pending. Real sky NOT_ESTABLISHED.

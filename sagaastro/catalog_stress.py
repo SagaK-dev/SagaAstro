@@ -14,6 +14,28 @@ from .events import write_json
 HYG_REVISION="3bf37f4b2d5460e1278286320d1d62fab9b493c1"
 HYG_URL="https://raw.githubusercontent.com/astronexus/HYG-Database/"+HYG_REVISION+"/hyg/CURRENT/hygdata_v41.csv"
 
+EXPECTED_SOURCE_SHA256="d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd"
+EXPECTED_SUBSET_SHA256="aa3df3ed4496eabb7018dcc0d6f0f94df2fcbd6d8f22e91fd2bbdfede6d61892"
+
+def regression_gate(result):
+    """A deterministic-fixture regression, NOT a real-photo accuracy gate."""
+    checks=[]
+    def check(name,passed):checks.append(dict(name=name,passed=bool(passed)))
+    provenance=result["catalog_import"]
+    check("source_sha256",provenance["source_sha256"]==EXPECTED_SOURCE_SHA256)
+    check("subset_sha256",provenance["catalog_sha256"]==EXPECTED_SUBSET_SHA256)
+    keys=[(c["field"],c.get("supplied_fov_deg")) for c in result["cases"]]
+    check("exact_fixture_cases",keys==[(124,50.),(124,None),(125,70.),(125,None),("blank",None)])
+    for c in result["cases"]:
+        m=c["metrics"]["identity_and_position"]
+        if c["field"]=="blank":
+            check("blank_no_candidates",c["truth_star_count"]==0 and m["tp"]==m["fp"]==m["fn"]==0 and c["status"]=="INSUFFICIENT_SOLVER_SOURCES")
+        else:
+            check(f"field_{c['field']}_fov_{c.get('supplied_fov_deg')}",c["truth_star_count"]==24 and c["status"]=="CANDIDATE_LIST_AVAILABLE" and m["tp"]>=22 and m["fp"]==0 and m["tp"]+m["fn"]==24)
+    return dict(status="PASS" if all(c["passed"] for c in checks) else "FAIL",checks=checks,
+        min_correct_per_positive_case=22,max_false_candidates=0,scope="PINNED_SYNTHETIC_REGRESSION_ONLY",
+        scientific_acceptance="NOT_ESTABLISHED")
+
 def benchmark(source,output):
     import numpy as np
     from PIL import Image
@@ -71,12 +93,15 @@ def benchmark(source,output):
             reference_url=HYG_URL,reference_revision=HYG_REVISION,attribution="David Nash / Astronexus HYG v4.1, CC BY-SA 4.0",
             input_revision_status="CALLER_FILE_NOT_AUTHENTICATED",software={k:version(k) for k in ("astropy","numpy","scipy","opencv-python","Pillow")},
             cases=cases,scientific_validity="NOT_ESTABLISHED",acceptance="MEASUREMENT_ONLY_NO_ACCURACY_GATE")
+        result["regression_gate"]=regression_gate(result)
         write_json(output,result)
         return result
 
 def main():
     import argparse,json
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("hyg",type=Path);p.add_argument("output",type=Path)
+    p.add_argument("--require-regression",action="store_true",help="require pinned fixture regression only")
     a=p.parse_args();r=benchmark(a.hyg,a.output)
-    print(json.dumps(dict(fixture=r["fixture"],cases=[dict(field=c["field"],status=c["status"],metrics=c["metrics"]["identity_and_position"]) for c in r["cases"]]),indent=2))
-if __name__=="__main__":main()
+    print(json.dumps(dict(fixture=r["fixture"],regression_gate=r["regression_gate"],cases=[dict(field=c["field"],status=c["status"],metrics=c["metrics"]["identity_and_position"]) for c in r["cases"]]),indent=2))
+    return 1 if a.require_regression and r["regression_gate"]["status"]!="PASS" else 0
+if __name__=="__main__":raise SystemExit(main())

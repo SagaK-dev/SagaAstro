@@ -147,3 +147,5 @@ Non-GUI per-photo discovery batch and verification added for real-data acceptanc
 P0 independent labeled discovery evaluation infrastructure implemented. Next actual reference-catalog stress and independent actual camera data; metrics not invented.
 
 P0 actual catalog coordinate stress measurement added; inspect results and fix bottlenecks before independent photo acceptance.
+
+P0 real-coordinate dense-catalog failure reproduced and corrected for two synthetic fields. Require pinned fixture regression in CI. Next diversify independent real camera photos and actual moving-body/satellite cases, review missed 50deg star, lens distortion, wide date windows. UI unchanged.
