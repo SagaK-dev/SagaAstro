@@ -137,3 +137,5 @@ Target search model `orientation:null` opts into orientation-free known-intrinsi
 P0 photo discovery (development): enumerate visible catalog star/constellation candidates and sampled moving-body/TLE predictions using rough UTC window, site and direction hint. Select entries for overlays. See DISCOVERY.md.
 
 Photo discovery desktop: choose multiple photos, approximate date/time interval and direction, site, local reference files. Filter and select candidate constellations/stars/solar bodies/local TLE satellites; clear or export chosen overlays. HYG/Western local importer available. See DISCOVERY.md.
+
+P0 algorithm batch: `python -m sagaastro.discovery_batch discovery.json output [--verify]` (per-photo rough UTC/direction and optional exact exposure). See DISCOVERY.md for schema and limits.

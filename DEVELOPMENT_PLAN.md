@@ -141,3 +141,5 @@ P0 algorithm only: optimize seed search, distinguish sampled motion coincidence 
 P0 default continuous centered-pinhole focal proposal integrated. Remaining arbitrary distortion, dense actual sky catalog coverage, actual camera imagery and satellite window/trail uncertainty. UI deferred.
 
 P0 short-window satellite temporal sampling and explicit fixed-camera exposure trail association added. Broader than 120 s still coarse; real camera tests, independent labeled sky, catalog completeness and orbit timing uncertainty remain blockers. UI deferred.
+
+Non-GUI per-photo discovery batch and verification added for real-data acceptance work. Review gate: no scientific completion until independent photo set, historical TLE provenance, calibration uncertainty, missed events and false candidate metrics. UI deferred.

@@ -146,3 +146,5 @@ Discovery tests cover rough time interval, candidate constellation, local satell
 Added non-grid focal, unknown-FOV end-to-end, duplicate-pattern and hypothesis-budget regressions. Dedicated CI pending. Synthetic only.
 
 46602910126 dedicated 142488365489 PASS including non-grid focal and unknown-FOV photo, ambiguity/budget and moving conflict tests. Ubuntu 142488365250 287 discovered/276 passed/11 skips. New short-window sample budget and exact exposure full-line synthetic regression pending. Actual photo precision and broad satellite pass coverage not established.
+
+Batch regression checks two photos, unknown scale, independent exact midpoint/exposure, star/satellite point/line outputs, recomputation and PNG modification/duplicate rejection. Latest CI pending.

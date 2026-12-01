@@ -1,0 +1,14 @@
+# P0 discovery algorithm self-review
+Scope: discovery, focal proposal, attitude, sampled moving associations, satellite exposure and batch output. No UI redesign, no independent human reviewer.
+
+| Finding | Correction | Remaining limitation |
+|---|---|---|
+| Discrete focal grid can miss actual focal | Pair-angle quadratic proposals, seed-only focal optimization, withheld residual gate | Centered undistorted pinhole only, finite reference/triangle/source budget, competing solutions can abstain; actual lens calibration not established |
+| Repeated expensive index construction | Shared seed index; brightest <=1500, all <=5000 participate in final mutual association | Faint/omitted references and dense fields can cause misses |
+| Moving predictions treated as detections | All sampled point hits compete with other objects and reference stars; exact-time candidate vs sampled coincidence | Unknown exposure/orbit/illumination and omitted references, no confirmed identity |
+| Long unknown time aliases short satellite pass | <=120s bounded fine samples, max 512 midpoint SGP4 calls, report actual spacing | >120s coarse only; no continuous pass search, unknown time not solved |
+| Satellite trail not examined in discovery | Explicit midpoint/exposure five-point path, full unordered chord endpoint match | Fixed-camera assumption, no partial/curved trails, exposure timing unverified |
+| Candidate absence can be misleading | Explicit no-in-view-sample and abstention labels | No true nondetection guarantee |
+| One condition shared across photos | Non-GUI batch with independent per-photo windows, source hashes, selection annotations and recomputation | Same environment needed; not authentication or actual observation accuracy |
+
+Review status: IMPLEMENTED_EXPERIMENTAL, scientific acceptance NOT_ESTABLISHED. Synthetic fixtures and documented historical orbit reference are regression evidence, not independent observed sky. Required before claiming completion: independently labeled actual camera photos including wide/narrow fields, unknown focal, rotated/cropped/distorted images, varied exposure and light pollution, near-horizon stars, star/planet/satellite conflicts, no-object negatives, historical TLE/clock/site truth. Report coverage (abstentions included), per-class precision/recall and position errors, missed satellite passes under known timing, runtime/memory on actual machine; publish failures and data rights. No validation metrics invented.
