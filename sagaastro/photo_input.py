@@ -59,7 +59,7 @@ def load_photo(path,*,black=None,white=None,analysis_max_pixels=None,native_larg
             return None
         metadata=dict(datetime_original=val(36867),offset_time_original=val(36881),
                       exposure_seconds=val(33434),f_number=val(33437),iso=val(34855),
-                      focal_length_mm=val(37386),orientation=orientation,
+                      focal_length_mm=val(37386),focal_length_35mm=val(41989),orientation=orientation,
                       time_status="EXIF_UNVERIFIED",gps_imported=False)
         # RGB high-bit-depth PNG/TIFF can be silently reduced by Pillow.
         # Refuse those rather than label the decoded data as native 8-bit.

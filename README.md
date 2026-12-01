@@ -133,3 +133,5 @@ Classification review: use history Classify tracks or CLI; `sagaastro.classifica
 Desktop primary workflow: Search targets in multiple photos (P0) -> Build configuration -> add photos and specify UTC/model/exposure -> select target IDs/body/TLE -> save new config -> search and inspect annotations. See TARGET_SEARCH.md. Requires local catalog and models; not blind plate solving.
 
 Target search model `orientation:null` opts into orientation-free known-intrinsics attitude inference from catalog stars; no invented prior, unresolved photos abstain. See TARGET_SEARCH.md.
+
+P0 photo discovery (development): enumerate visible catalog star/constellation candidates and sampled moving-body/TLE predictions using rough UTC window, site and direction hint. Select entries for overlays. See DISCOVERY.md.

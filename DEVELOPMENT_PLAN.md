@@ -131,3 +131,5 @@ P0 orientation-free known-intrinsics search integrated with bounded triangle hyp
 P0 model builder with explicit intrinsics and per-photo alignment diagnostics added. Next catalog setup and independent actual photo testing, plus scale estimation where possible.
 
 P0 strengthen orientation-free validation with changing raster orientation and false-hypothesis rejection. Actual catalog coverage and real photo acceptance remain required.
+
+User priority expanded: rough date/time/direction camera-photo discovery, candidate constellation/star/body/satellite list and selection-driven overlay. First bounded engine implemented; next desktop workflow and actual reference data imports; no all-sky/time completeness claim.

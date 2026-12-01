@@ -1,0 +1,180 @@
+"""Bounded photo discovery, rough date/direction and selectable overlays.
+
+Star-pattern identification is a diagnostic, never a confirmed identity.
+Time-window samples are not a continuous visibility search.
+"""
+from pathlib import Path
+from datetime import timedelta
+from math import tan,radians,hypot,isfinite,atan2,degrees
+from hashlib import sha256
+from dataclasses import asdict
+from types import SimpleNamespace
+from .astronomy import _utc
+from .catalog import load_catalog,predict
+from .sky_labels import load_labels
+from .distortion import DistortedCamera
+from .optics import horizontal_to_enu,enu_to_horizontal
+from .matching import associate,PredictedPoint
+from .photo_input import load_photo,SUFFIXES
+from .photo_attitude import solve_photo_attitude
+from .ephemeris import BODIES,solar_system
+from .target_search import number
+from .verify import strict_json,_regular
+
+MAX_WINDOW_SECONDS=31*86400
+
+def camera_hypotheses(w,h,exif,*,horizontal_fov=None):
+    # Fixed centered pinhole/zero distortion, discrete scale hypotheses.
+    if horizontal_fov is not None:
+        f=w/(2*tan(radians(number(horizontal_fov,8,140))/2))
+        candidates=[(f,"CALLER_HORIZONTAL_FOV")]
+    else:
+        eq=exif.get("focal_length_35mm")
+        if type(eq) in (int,float) and isfinite(eq) and 8<=eq<=300:
+            f=hypot(w,h)*eq/hypot(36,24)
+            candidates=[(f*k,"EXIF_35MM_DIAGONAL_APPROXIMATION") for k in (.95,1.,1.05)]
+        else:
+            candidates=[(w/(2*tan(radians(v)/2)),"DISCRETE_FOV_HYPOTHESIS") for v in (20,30,40,50,60,70,80,90,110)]
+    return [(DistortedCamera(f,(w-1)/2,(h-1)/2,max_theta_deg=85),basis) for f,basis in candidates]
+
+def _time_samples(start,end):
+    duration=(end-start).total_seconds()
+    if not 0<=duration<=MAX_WINDOW_SECONDS:raise ValueError("time window must be 0–31 days")
+    n=1 if duration==0 else 5 if duration<=3600 else 9
+    return [start+(end-start)*i/(n-1) for i in range(n)] if n>1 else [start]
+
+def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,start_utc,end_utc,
+                   azimuth_deg=None,azimuth_tolerance_deg=45,horizontal_fov=None,satellites=(),allow_prediction=False):
+    import numpy as np
+    coords=(number(latitude_deg,-90,90),number(longitude_deg,-180,180),number(height_m,-12000,100000))
+    start,end=_utc(start_utc),_utc(end_utc);samples=_time_samples(start,end);middle=start+(end-start)/2
+    if azimuth_deg is not None:azimuth_deg=number(azimuth_deg,0,360)%360
+    tol=number(azimuth_tolerance_deg,5,180)
+    if type(allow_prediction) is not bool:raise ValueError("invalid EOP policy")
+    if not 8<=len(catalog.stars)<=5000:raise ValueError("discovery requires 8–5000 local reference stars")
+    sats=list(satellites)
+    if len(sats)>16:raise ValueError("max 16 local satellite TLE records")
+    from .satellite import load_tle
+    sat_records=[]
+    for row in sats:
+        if not isinstance(row,dict) or set(row)!={"name","line1","line2","source"} or any(not isinstance(row[k],str) or not row[k].strip() or len(row[k])>512 for k in row):raise ValueError("invalid local satellite record")
+        sat,digest=load_tle(row["line1"],row["line2"])
+        sat_records.append((sat,digest,row))
+    if len({s.satnum for s,_,_ in sat_records})!=len(sat_records):raise ValueError("duplicate satellite ID")
+    path=Path(source)
+    if path.suffix.lower() not in SUFFIXES:raise ValueError("discovery currently accepts ordinary raster photos only")
+    # Native <=16MP or full decode of <=48MP followed by bounded resize.
+    image,meta=load_photo(_regular(path),analysis_max_pixels=4_000_000)
+    h,w=image.shape[:2]
+    initial=predict(catalog,middle,*coords,max_stars=5000,allow_prediction=allow_prediction)
+    # Include below-horizon directions in the seed because approximate time
+    # may put an actually photographed star below the representative horizon.
+    refs=initial["stars"]
+    trials=[];passed=[]
+    for camera,basis in camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov):
+        fit=solve_photo_attitude(image,camera,refs,gate_px=5)
+        trials.append(dict(focal_px=camera.focal_px,basis=basis,status=fit["diagnostic"],
+            withheld_matches=len(fit["withheld_matches"])))
+        if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS":passed.append((camera,basis,fit))
+    report=dict(format_version=1,source_sha256=meta["sha256"],source=meta["source_name"],image_shape=list(image.shape),
+        geometry=meta["analysis_geometry"],start_utc=start.isoformat(),end_utc=end.isoformat(),sample_utc=[t.isoformat() for t in samples],
+        site=dict(latitude_deg=coords[0],longitude_deg=coords[1],height_m=coords[2]),direction_hint_deg=azimuth_deg,
+        direction_tolerance_deg=tol,trials=trials,catalog=catalog.metadata,label_provenance=labels["provenance"] if labels else None,
+        time_status="CALLER_WINDOW_UNVERIFIED",identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
+        sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",items=[])
+    if len(passed)!=1:
+        report["status"]="AMBIGUOUS_SCALE_HYPOTHESES" if passed else "ALIGNMENT_UNRESOLVED"
+        return image,report
+    camera,basis,fit=passed[0];rotation=np.asarray(fit["solution"]["rotation_camera_to_enu"])
+    # The star field is fixed to the photo. At each hypothetical UTC rotate
+    # its ENU model using only catalog directions, not a new image fit.
+    by_id={r["id"]:r for r in refs};train_ids=[m["catalog_id"] for m in fit["training_matches"]]
+    def vectors(rows,ids):
+        return np.asarray([horizontal_to_enu(rows[i]["azimuth_deg"],rows[i]["altitude_deg"]) for i in ids])
+    fixed=vectors(by_id,train_ids)
+    snapshots=[]
+    for t in samples:
+        sky=predict(catalog,t,*coords,max_stars=5000,allow_prediction=allow_prediction)
+        rows={r["id"]:r for r in sky["stars"]};world=vectors(rows,train_ids)
+        u,_,vt=np.linalg.svd(world.T@fixed);d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
+        matrix=u@d@vt@rotation
+        center=enu_to_horizontal(matrix[:,2])
+        az=center["azimuth_deg"]
+        match=center["altitude_deg"]>=0 and (azimuth_deg is None or az is None or abs((az-azimuth_deg+180)%360-180)<=tol)
+        snapshots.append((t,matrix,center,match,rows))
+    report["direction_samples"]=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in snapshots]
+    eligible=[x for x in snapshots if x[3]]
+    if not eligible:
+        report["status"]="NO_COMPATIBLE_SAMPLED_DIRECTION";return image,report
+    report.update(status="CANDIDATE_LIST_AVAILABLE",model=dict(camera=asdict(camera),basis=basis),
+        alignment=fit["solution"],reference_time_utc=middle.isoformat(),direction_sampling="COARSE_NOT_TIME_ESTIMATE")
+    def pixel(row,matrix,require_horizon=True):
+        if row.get("status")!="PREDICTED" or require_horizon and row["altitude_deg"]<0:return None
+        p=camera.ray_to_pixel(matrix.T@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"])))
+        return list(map(float,p)) if p is not None and 0<=p[0]<w and 0<=p[1]<h else None
+    names=labels["names"] if labels else {}
+    predicted=[]
+    for r in refs:
+        # At least one compatible sampled time has the star above horizon.
+        if not any(rows[r["id"]]["altitude_deg"]>=0 for _,_,_,_,rows in eligible):continue
+        p=pixel(r,rotation,False)
+        if p is not None:predicted.append(PredictedPoint(r["id"],*p,r["azimuth_deg"],r["altitude_deg"]))
+    sources=[SimpleNamespace(**s) for s in fit["point_sources"]]
+    matches={m["catalog_id"]:m for m in associate(sources,predicted,5)["matches"]}
+    stellar={p.id:p for p in predicted};items=[]
+    for p in predicted:
+        m=matches.get(p.id)
+        items.append(dict(key="STAR:"+p.id,kind="STAR",name=names.get(p.id,p.id),
+            status="GEOMETRIC_POINT_CANDIDATE" if m else "PREDICTED_ONLY",points=[[p.x,p.y]],segments=[],
+            detected_points=[[sources[m["source_index"]].x,sources[m["source_index"]].y]] if m else [],
+            source_index=m["source_index"] if m else None))
+    # Unknown exact UTC: body/satellite positions only at sampled times.
+    moving={}
+    for t,matrix,_,_,_ in eligible:
+        solar=solar_system(t,*coords,bodies=tuple(b for b in BODIES if b!="sun"),allow_prediction=allow_prediction)
+        for b in solar["bodies"]:
+            key="BODY:"+b["name"];p=pixel(dict(b,status="PREDICTED"),matrix)
+            moving.setdefault(key,dict(kind="BODY",name=b["name"].capitalize(),samples=[]))["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status="PREDICTED" if p else "OUTSIDE_SAMPLED_VIEW"))
+        for sat,digest,row in sat_records:
+            from .satellite import satellite_direction
+            b=satellite_direction(sat,t,*coords,allow_prediction=allow_prediction);p=pixel(b,matrix)
+            key="SATELLITE:"+str(sat.satnum)
+            moving.setdefault(key,dict(kind="SATELLITE",name=row["name"],samples=[],tle_sha256=digest,source=row["source"]))["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status=b["status"] if p is None else "PREDICTED"))
+    # Suppress apparent star matches near sampled moving object predictions.
+    moving_pixels=[s["pixel_xy"] for obj in moving.values() for s in obj["samples"] if s["pixel_xy"] is not None]
+    for item in items:
+        if item["source_index"] is not None and any(hypot(p[0]-item["detected_points"][0][0],p[1]-item["detected_points"][0][1])<=5 for p in moving_pixels):
+            item.update(status="AMBIGUOUS_MOVING_OBJECT_OVERLAP",detected_points=[],source_index=None)
+    groups={}
+    for e in labels["segments"] if labels else []:
+        if e["a"] in stellar and e["b"] in stellar:
+            a,b=stellar[e["a"]],stellar[e["b"]]
+            groups.setdefault(e["name"],[]).append((e["a"],e["b"],[[a.x,a.y],[b.x,b.y]]))
+    matched={i["key"][5:] for i in items if i["source_index"] is not None}
+    for name,edges in sorted(groups.items()):
+        ids={k for a,b,_ in edges for k in (a,b)}
+        supported=sum(a in matched and b in matched for a,b,_ in edges)
+        items.append(dict(key="CONSTELLATION:"+name,kind="CONSTELLATION",name=name,
+            status="PATTERN_CANDIDATE" if supported else "PREDICTED_PATTERN_ONLY",
+            points=[[stellar[i].x,stellar[i].y] for i in sorted(ids)],segments=[e[2] for e in edges],
+            detected_points=[],matched_star_count=len(ids&matched),supported_segment_count=supported))
+    for key,obj in moving.items():
+        pts=[s["pixel_xy"] for s in obj["samples"] if s["pixel_xy"] is not None]
+        if not pts:continue
+        items.append(dict(key=key,**obj,status="SAMPLED_PREDICTION_ONLY",points=pts,segments=[],detected_points=[]))
+    report["items"]=sorted(items,key=lambda a:(a["kind"],a["name"].casefold(),a["key"]))
+    report["satellite_catalog_scope"]="LOCAL_TLE_LIST_ONLY";report["moving_object_identity"]="NOT_ESTABLISHED"
+    return image,report
+
+def render_selection(image,report,keys):
+    import cv2
+    selected=set(keys)
+    if not selected<={i["key"] for i in report["items"]}:raise ValueError("unknown selection")
+    out=cv2.cvtColor(image,cv2.COLOR_GRAY2BGR) if image.ndim==2 else image.copy()
+    def xy(p):return tuple(map(round,p))
+    for item in report["items"]:
+        if item["key"] not in selected:continue
+        for a,b in item["segments"]:cv2.line(out,xy(a),xy(b),(255,180,0),2,cv2.LINE_AA)
+        for p in item["points"]:cv2.circle(out,xy(p),8,(255,180,0),2)
+        for p in item["detected_points"]:cv2.drawMarker(out,xy(p),(0,255,255),cv2.MARKER_CROSS,13,2)
+    return out
