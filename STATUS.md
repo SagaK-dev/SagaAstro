@@ -141,3 +141,5 @@ Added pinned-revision HYG v4.1 real-coordinate synthetic catalog stress job. CI 
 Added four-field catalog diversity measurement; new CI pending.
 
 ba8264f 46621606149 target-search-smoke 142552494645 passed 28 cases incl 3 radial tests; Ubuntu 142552494656 297 discovered/283 passed/14 skips. b1a8cf2 46622037729 catalog-stress 142554021621 success; pinned 94/96 regression retained. Diversity artifact 15472079986 downloaded and SHA verified; 133 TP/0 FP/59 FN across 8 cases. Radial trigger refined; latest CI pending.
+
+46622037729 macOS video job 142554021409 failed test_bounded_samples (omitted_samples=0). Previous test assumed thread scheduling within .12 s; changed test to wait for an actual periodic sample with a bounded 5 s timeout, preserving all accounting assertions. Production resource monitor unchanged. New CI pending.
