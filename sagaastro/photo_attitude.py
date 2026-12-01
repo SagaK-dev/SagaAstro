@@ -11,7 +11,7 @@ from .matching import PredictedPoint,associate
 from .alignment import Correspondence,fit_attitude
 from .sky_index import build_index,solve_index
 
-def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,seed_catalog_limit=None):
+def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,seed_catalog_limit=None,_focal_proposal=None):
     import numpy as np
     extraction=extract_sources(image)
     sources=extraction.pop("sources")
@@ -39,7 +39,23 @@ def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,s
             triangle_gate_deg=.10,max_triangles=200000)
         if tuple(index.ids)!=tuple(r['id'] for r in seed_refs):raise ValueError('shared index catalog mismatch')
         report["index_parameters"]=dict(index.parameters,omitted_triangles=index.omitted_triangles)
-        seed=solve_index(index,camera,[sources[i] for i in seed_ids],match_gate_deg=.18,max_hypotheses=4096)
+        if _focal_proposal is None:
+            seed=solve_index(index,camera,[sources[i] for i in seed_ids],match_gate_deg=.18,max_hypotheses=4096)
+        else:
+            # Internal focal-search candidates use exactly the same source split.
+            # Do not let projection filtering silently change the split.
+            if _focal_proposal["seed_source_indices"]!=seed_ids:
+                return fail("FOCAL_SEED_SPLIT_MISMATCH")
+            seed=_focal_proposal["seed"]
+            pairs=seed["best"]["associations"]
+            a=[m["source_index"] for m in pairs];b=[m["catalog_id"] for m in pairs]
+            if (seed["status"]!="HYPOTHESIS_ONLY" or not 4<=len(a)<=len(seed_ids)
+                or len(set(a))!=len(a) or len(set(b))!=len(b)
+                or any(type(i) is not int or not 0<=i<len(seed_ids) for i in a)
+                or not set(b)<=set(index.ids)):
+                return fail("INVALID_FOCAL_SEED")
+            report["method"]="COMPETING_FOCAL_FIXED_SEED_V1"
+            report["holdout_used_for_model_selection"]=True
     except ValueError as e:
         report["reason"]=str(e);return fail("SEED_SEARCH_UNRESOLVED")
     report["seed"]=seed

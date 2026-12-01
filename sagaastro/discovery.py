@@ -93,7 +93,13 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         index=build_index(refs[:seed_limit],max_stars=5000,neighbors=10,radius_deg=45,triangle_gate_deg=.10,max_triangles=200000)
         if horizontal_fov is None:
             from .focal_search import proposal_camera
-            camera,focal_diagnostic=proposal_camera(image,index)
+            camera,focal_diagnostic=proposal_camera(image,index,include_competitors=True)
+            if focal_diagnostic["status"]=="COMPETING_FOCAL_PROPOSALS":
+                from .focal_search import resolve_competing_focal
+                selected,focal_diagnostic,checks=resolve_competing_focal(image,index,refs,focal_diagnostic,seed_catalog_limit=seed_limit)
+                trials.extend(checks)
+                if selected is not None:passed.append(selected)
+                break
             if camera is None:
                 trials.append(dict(seed_catalog_count=seed_limit,status=focal_diagnostic["status"],focal_px=None,basis="CONTINUOUS_PINHOLE_FOCAL_PROPOSAL",withheld_matches=0))
                 if focal_diagnostic["status"]!="NO_FOCAL_CONSENSUS":break

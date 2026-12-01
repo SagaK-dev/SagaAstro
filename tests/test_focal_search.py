@@ -34,3 +34,38 @@ class FocalTests(unittest.TestCase):
         r=estimate_focal(image,index)
         self.assertEqual(r["status"],"AMBIGUOUS_FOCAL_HYPOTHESES",r)
         self.assertEqual(estimate_focal(image,index,max_hypotheses=1)["status"],"FOCAL_SEARCH_LIMIT")
+
+    def test_competing_focal_duplicate_never_selects(self):
+        from sagaastro.focal_search import estimate_focal,resolve_competing_focal
+        image,refs,index=self.fixture(duplicate=True)
+        report=estimate_focal(image,index,include_competitors=True)
+        if report["status"]=="COMPETING_FOCAL_PROPOSALS":
+            chosen,diagnostic,trials=resolve_competing_focal(image,index,refs,report,seed_catalog_limit=len(refs))
+            self.assertIsNone(chosen,diagnostic)
+            self.assertEqual(len(trials),report["competitor_count"])
+            self.assertTrue(diagnostic["holdout_used_for_model_selection"])
+        else:
+            self.assertIn(report["status"],("COMPETING_FOCAL_LIMIT","COMPETING_FOCAL_REFINEMENT_UNRESOLVED"))
+
+    def test_competing_selection_policy(self):
+        from unittest.mock import patch
+        from sagaastro.focal_search import resolve_competing_focal
+        image,refs,index=self.fixture()
+        proposal=dict(focal_px=267.3)
+        report=dict(status="COMPETING_FOCAL_PROPOSALS",competitor_count=2,proposals=[proposal,dict(focal_px=280.)])
+        def fit(status,n=3):
+            return dict(diagnostic=status,training_matches=[{}]*6,withheld_matches=[{}]*n,seed=None)
+        scenarios=[
+            ([fit("WITHHELD_RESIDUAL_GATE_PASS"),fit("INSUFFICIENT_WITHHELD_MATCHES",0)],"COMPETING_FOCAL_SELECTED",True),
+            ([fit("WITHHELD_RESIDUAL_GATE_PASS"),fit("WITHHELD_RESIDUAL_GATE_PASS")],"AMBIGUOUS_FOCAL_HYPOTHESES",False),
+            ([fit("WITHHELD_RESIDUAL_GATE_PASS"),fit("SEARCH_LIMIT",0)],"COMPETING_FOCAL_EVALUATION_UNRESOLVED",False),
+            ([fit("WITHHELD_RESIDUAL_GATE_PASS",2),fit("INSUFFICIENT_WITHHELD_MATCHES",0)],"COMPETING_FOCAL_NO_UNIQUE_PASS",False)]
+        for results,status,selected in scenarios:
+            with self.subTest(status=status):
+                with patch("sagaastro.photo_attitude.solve_photo_attitude",side_effect=results) as mock:
+                    choice,diagnostic,trials=resolve_competing_focal(image,index,refs,report,seed_catalog_limit=len(refs))
+                self.assertEqual(mock.call_count,2)
+                self.assertEqual(diagnostic["status"],status)
+                self.assertEqual(choice is not None,selected)
+                self.assertEqual(diagnostic["independent_validation"],"NOT_RUN")
+                self.assertEqual(len(trials),2)

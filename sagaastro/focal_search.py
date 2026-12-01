@@ -10,7 +10,7 @@ from math import tan,radians
 from .stars import extract_sources
 from .distortion import DistortedCamera
 
-def estimate_focal(image,index,*,max_hypotheses=4096):
+def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
     import numpy as np
     from scipy.optimize import least_squares
     from scipy.spatial import cKDTree
@@ -25,7 +25,8 @@ def estimate_focal(image,index,*,max_hypotheses=4096):
     if len(usable)<8:return result("INSUFFICIENT_SOLVER_SOURCES")
     # Same pre-split as known-intrinsics solver. Never use withheld sources
     # for scoring or scale optimization.
-    seed=[s for i,s in enumerate(usable) if i%3!=2][:12]
+    seed_ids=[i for rank,i in enumerate([i for i,s in enumerate(sources) if not s.saturated]) if rank%3!=2][:12]
+    seed=[sources[i] for i in seed_ids]
     h,w=image.shape[:2];cx,cy=(w-1)/2,(h-1)/2
     xy=np.asarray([(s.x-cx,s.y-cy) for s in seed])/w
     lo,hi=1/(2*tan(radians(140)/2)),1/(2*tan(radians(8)/2))
@@ -85,24 +86,86 @@ def estimate_focal(image,index,*,max_hypotheses=4096):
     if not candidates:return result("NO_FOCAL_CONSENSUS")
     ranked=sorted(candidates.items(),key=lambda kv:(-len(kv[0]),kv[1][0],kv[0]))
     pairs,(_,f)=ranked[0]
-    # Competing distinct assignments with near-equal support abstain, even if
-    # the second has a slightly worse residual.
-    # A subset of the same assignment is not a different hypothesis.
-    if any(len(other)>=len(pairs)-1 and not set(other)<=set(pairs) for other,_ in ranked[1:]):
-        return result("AMBIGUOUS_FOCAL_HYPOTHESES")
-    a,b=np.asarray(pairs).T;world=index.vectors[b];points=xy[a]
-    i,j=np.triu_indices(len(a),1)
-    target=np.arccos(np.clip(np.sum(world[i]*world[j],axis=1),-1,1))
-    def residual(v):
-        cam=rays(float(v[0]),points)
-        return np.arccos(np.clip(np.sum(cam[i]*cam[j],axis=1),-1,1))-target
-    fit=least_squares(residual,[f],bounds=([lo],[hi]),max_nfev=100)
-    if not fit.success or not lo<float(fit.x[0])<hi or np.max(np.abs(residual(fit.x)))>gate:return result("FOCAL_REFINEMENT_UNRESOLVED")
-    return result("FOCAL_PROPOSAL_ONLY",focal_px=float(fit.x[0])*w,seed_matches=len(pairs),
-                  seed_pair_rms_deg=float(np.degrees(np.sqrt(np.mean(residual(fit.x)**2)))))
+    # Keep near-support distinct assignments; subsets do not add a rival.
+    def refine(pairs,f):
+        a,b=np.asarray(pairs).T;world=index.vectors[b];points=xy[a]
+        i,j=np.triu_indices(len(a),1)
+        target=np.arccos(np.clip(np.sum(world[i]*world[j],axis=1),-1,1))
+        def residual(v):
+            cam=rays(float(v[0]),points)
+            return np.arccos(np.clip(np.sum(cam[i]*cam[j],axis=1),-1,1))-target
+        fit=least_squares(residual,[f],bounds=([lo],[hi]),max_nfev=100)
+        if not fit.success or not lo<float(fit.x[0])<hi or np.max(np.abs(residual(fit.x)))>gate:return None
+        focal=float(fit.x[0])
+        cam=rays(focal,points)
+        u,_,vt=np.linalg.svd(world.T@cam)
+        d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
+        rot=u@d@vt
+        return dict(focal_px=focal*w,seed_matches=len(pairs),
+            seed_pair_rms_deg=float(np.degrees(np.sqrt(np.mean(residual(fit.x)**2)))),
+            seed_source_indices=seed_ids,
+            seed=dict(status="HYPOTHESIS_ONLY",best=dict(rotation_camera_to_enu=rot.tolist(),
+                associations=[dict(source_index=int(a),catalog_id=index.ids[b]) for a,b in pairs])))
+    rivals=[]
+    for assignment,(_,scale) in ranked:
+        if len(assignment)<len(pairs)-1:break
+        if not any(set(assignment)<=set(previous) for previous,_ in rivals):
+            rivals.append((assignment,scale))
+    if len(rivals)>1:
+        if not include_competitors:return result("AMBIGUOUS_FOCAL_HYPOTHESES")
+        # Never silently truncate a competing set or discard an unrefined rival.
+        if len(rivals)>4:return result("COMPETING_FOCAL_LIMIT",competitor_count=len(rivals))
+        proposals=[refine(assignment,scale) for assignment,scale in rivals]
+        if any(p is None for p in proposals):
+            return result("COMPETING_FOCAL_REFINEMENT_UNRESOLVED",competitor_count=len(rivals))
+        return result("COMPETING_FOCAL_PROPOSALS",competitor_count=len(rivals),proposals=proposals)
+    proposal=refine(pairs,f)
+    if proposal is None:return result("FOCAL_REFINEMENT_UNRESOLVED")
+    return result("FOCAL_PROPOSAL_ONLY",**{k:v for k,v in proposal.items() if k not in ("seed","seed_source_indices")})
 
-def proposal_camera(image,index):
-    report=estimate_focal(image,index)
+def proposal_camera(image,index,*,include_competitors=False):
+    report=estimate_focal(image,index,include_competitors=include_competitors)
     if report["status"]!="FOCAL_PROPOSAL_ONLY":return None,report
     h,w=image.shape[:2]
     return DistortedCamera(report["focal_px"],(w-1)/2,(h-1)/2,max_theta_deg=85),report
+
+def resolve_competing_focal(image,index,references,report,*,seed_catalog_limit):
+    """Evaluate all retained seed-only pinhole proposals on a fixed split.
+
+    Held-out pixels select among models; they are NOT an independent test set.
+    No radial search is implied, nor exhaustiveness over the full catalog.
+    """
+    from .photo_attitude import solve_photo_attitude
+    if report.get("status")!="COMPETING_FOCAL_PROPOSALS":
+        raise ValueError("competing proposals required")
+    proposals=report["proposals"]
+    if not 2<=len(proposals)<=4 or len(proposals)!=report["competitor_count"]:
+        raise ValueError("invalid competing proposal count")
+    h,w=image.shape[:2];passed=[];trials=[]
+    unresolved=False
+    # Only ordinary geometric gate failures count as a tested rejection.
+    rejection={"SEED_PIXEL_ASSOCIATION_CONFLICT","INSUFFICIENT_WITHHELD_MATCHES",
+        "WITHHELD_RESIDUAL_GATE_FAIL","REFIT_ASSOCIATION_CONFLICT"}
+    for p in proposals:
+        camera=DistortedCamera(p["focal_px"],(w-1)/2,(h-1)/2,max_theta_deg=85)
+        fit=solve_photo_attitude(image,camera,references,gate_px=2.,shared_index=index,
+            seed_catalog_limit=seed_catalog_limit,_focal_proposal=p)
+        status=fit["diagnostic"]
+        trials.append(dict(focal_px=camera.focal_px,basis="COMPETING_PINHOLE_FOCAL_PROPOSAL",
+            status=status,seed_catalog_count=seed_catalog_limit,
+            training_matches=len(fit["training_matches"]),withheld_matches=len(fit["withheld_matches"]),
+            seed=fit["seed"]))
+        if status=="WITHHELD_RESIDUAL_GATE_PASS":passed.append((camera,"COMPETING_PINHOLE_FOCAL_PROPOSAL",fit))
+        elif status not in rejection:unresolved=True
+    diagnostic=dict(report,selection_trials=len(trials),passing_proposals=len(passed),
+        holdout_used_for_model_selection=True,independent_validation="NOT_RUN")
+    if unresolved:
+        diagnostic["status"]="COMPETING_FOCAL_EVALUATION_UNRESOLVED"
+    elif len(passed)>1:
+        diagnostic["status"]="AMBIGUOUS_FOCAL_HYPOTHESES"
+    elif len(passed)==1 and len(passed[0][2]["withheld_matches"])>=3:
+        diagnostic["status"]="COMPETING_FOCAL_SELECTED"
+        return passed[0],diagnostic,trials
+    else:
+        diagnostic["status"]="COMPETING_FOCAL_NO_UNIQUE_PASS"
+    return None,diagnostic,trials
