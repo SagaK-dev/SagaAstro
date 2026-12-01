@@ -129,7 +129,8 @@ def benchmark(source,output):
             image_path=root/(name+".png")
             Image.fromarray(np.clip(np.rint(img),0,250).astype(np.uint8)).save(image_path)
             sats=[dict(name="Historical ISS fixture",line1=L1,line2=L2,source="Astropy satellite-coordinate documentation example")] if target and target.startswith("SATELLITE:") else []
-            start=t-timedelta(seconds=window);end=t+timedelta(seconds=window)
+            before,after=window if isinstance(window,tuple) else (window,window)
+            start=t-timedelta(seconds=before);end=t+timedelta(seconds=after)
             started=perf_counter()
             image,r=discover_photo(image_path,cat,labels if pattern else None,**site,start_utc=start,end_utc=end,
                 horizontal_fov=None if unknown_fov else fov,azimuth_deg=az,azimuth_tolerance_deg=45,satellites=sats,exposure_s=exposure)
@@ -143,7 +144,8 @@ def benchmark(source,output):
                 actual_roll_deg=roll,exposure_s=exposure,truth=truth,status=r["status"],elapsed_host_s=elapsed,
                 scores=scores,overlay_changed=bool(np.any(overlay!=render_selection(image,r,[]))),
                 moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target],
-                patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"]))
+                patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"],
+                long_window=r.get("satellite_long_window")))
             if name.startswith("sequence-"):sequence_frames[name]=r
         key="BODY:"+planet["name"]
         run("planet-exact",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,301,target=key,path_dirs=[planet])
@@ -177,6 +179,24 @@ def benchmark(source,output):
             if offset==40:
                 run("sequence-absent-40",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,roll,323,
                     target=sk,path_dirs=[d],window=2,with_object=False)
+        # Deliberately asymmetric, off-grid true times; the same target is
+        # not at the center of the supplied interval. No solver-based selection.
+        t=st+timedelta(seconds=40);d=satellite_direction(sat,t,**pacific)
+        for name,window,seed,present in (("iss-long-30min",(901.37,898.63),330,True),
+                ("iss-long-2h",(1733.13,5466.87),331,True),
+                ("iss-long-2h-absent",(1733.13,5466.87),332,False)):
+            run(name,pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,seed,target=sk,path_dirs=[d],window=window,with_object=present)
+        long_cases=[c for c in cases if c["case"].startswith("iss-long-")]
+        long_tests=[]
+        for c in long_cases:
+            expected=0 if c["case"].endswith("absent") else 1
+            metric=c["scores"]["including_sampled"]["by_kind"]["SATELLITE"]["identity_and_position"]
+            strict=c["scores"]["strict"]["by_kind"]["SATELLITE"]["identity_and_position"]
+            audit=c["long_window"]
+            passed=(c["status"]=="CANDIDATE_LIST_AVAILABLE" and audit is not None and
+                    audit["coarse_total"]<=4096 and audit["refined_total"]<=1024 and
+                    not audit["any_refinement_truncated"] and metric["tp"]==expected and metric["fp"]==0 and strict["tp"]==strict["fp"]==0)
+            long_tests.append(dict(case=c["case"],passed=passed,expected=expected,metrics=metric,audit=audit))
         from .satellite_sequence import correlate_satellite_sequence
         good=[sequence_frames[f"sequence-{n}"] for n in (20,40,60)]
         bad=[good[0],sequence_frames["sequence-absent-40"],good[2]]
@@ -196,6 +216,7 @@ def benchmark(source,output):
             software={k:version(k) for k in ("astropy","astropy-iers-data","sgp4","numpy","scipy","opencv-python","Pillow")},
             cases=cases,aggregates={p:summarize(cases,p) for p in ("strict","including_sampled")},
             sequence_tests=sequence_tests,sequence_regression="PASS" if all(s["passed"] for s in sequence_tests) else "FAIL",
+            long_window_tests=long_tests,long_window_regression="PASS" if all(s["passed"] for s in long_tests) else "FAIL",
             truth_independence="SHARED_EPHEMERIS_AND_ORBIT_MODELS_NOT_INDEPENDENT",scientific_validity="NOT_ESTABLISHED",
             acceptance="MEASUREMENT_ONLY",position_scope="ORIGINAL_RASTER_PIXELS")
         write_json(output,result)
@@ -205,11 +226,12 @@ def main():
     import argparse,json
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("hyg",type=Path);p.add_argument("output",type=Path)
     a=p.parse_args();r=benchmark(a.hyg,a.output)
-    print(json.dumps(dict(aggregates=r["aggregates"],sequence_regression=r["sequence_regression"],sequence_tests=r["sequence_tests"],cases=[dict(case=c["case"],status=c["status"],
+    print(json.dumps(dict(aggregates=r["aggregates"],sequence_regression=r["sequence_regression"],sequence_tests=r["sequence_tests"],long_window_tests=r["long_window_tests"],long_window_regression=r["long_window_regression"],cases=[dict(case=c["case"],status=c["status"],
         strict={k:v["identity_and_position"] for k,v in c["scores"]["strict"]["by_kind"].items()},
         sampled={k:v["identity_and_position"] for k,v in c["scores"]["including_sampled"]["by_kind"].items()},
         edges=c["scores"]["strict"]["reviewed_pattern_edges"],
-        moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
-    return 0 if r["sequence_regression"]=="PASS" else 1
+        moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics"),
+            association=m.get("association"),window_search=m.get("window_search")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
+    return 0 if r["sequence_regression"]==r["long_window_regression"]=="PASS" else 1
 if __name__=="__main__":raise SystemExit(main())
 

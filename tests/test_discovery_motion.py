@@ -99,3 +99,24 @@ class MotionTests(unittest.TestCase):
         self.assertIsNotNone(r);self.assertEqual(r["max_reprojection_px"],0.)
         sources[-1].x+=.6
         self.assertIsNone(local_precision_evidence(sources,stars,matches[:6],matches[6:]))
+
+
+    def test_long_sweep_does_not_erase_stars_and_only_unique_nonstellar_point(self):
+        from sagaastro.satellite_window import SCOPE
+        s=[S(x=10,y=10,saturated=False),S(x=30,y=10,saturated=False)]
+        stars={"star":S(x=10,y=10)}
+        target=dict(obj(row(10),row(30)),sampling_scope=SCOPE)
+        items=[dict(source_index=0,status="GEOMETRIC_POINT_CANDIDATE")]
+        r=associate_moving(items,{"a":target},s,stars,sample_scope="UNKNOWN_TIME_WINDOW")[0]
+        self.assertEqual(items[0]["status"],"GEOMETRIC_POINT_CANDIDATE")
+        self.assertEqual(r["status"],"SAMPLED_POINT_COINCIDENCE")
+        self.assertEqual(r["detected_points"],[[30,10]])
+        self.assertEqual(r["time_solution"],"NOT_ESTABLISHED")
+        for other,want in ((dict(target,window_budget_unresolved=True),"WINDOW_REFINEMENT_BUDGET_UNRESOLVED"),
+                            (dict(target,samples=[row(10)]),"AMBIGUOUS_MOVING_ASSOCIATION"),
+                            (dict(target,samples=[row(33)]),"SAMPLED_PREDICTION_ONLY")):
+            self.assertEqual(associate_moving([],{"a":other},s,stars,sample_scope="UNKNOWN_TIME_WINDOW")[0]["status"],want)
+        s.append(S(x=34,y=10,saturated=False))
+        self.assertEqual(associate_moving([],{"a":target},s,stars,sample_scope="UNKNOWN_TIME_WINDOW")[0]["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
+        s.pop()
+        self.assertEqual(associate_moving([],{"a":target,"b":obj(row(30))},s,stars,sample_scope="UNKNOWN_TIME_WINDOW")[0]["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
