@@ -164,3 +164,28 @@ class CompetitionTests(unittest.TestCase):
         out=correlate_satellite_sequence([a,b],cfg((10,10)))
         self.assertEqual(out["status"],"SEQUENCE_ALIGNMENT_UNRESOLVED")
         self.assertEqual(out["unresolved_long_window_alignment_photos"],[2])
+
+
+    def test_stellar_only_rival_exclusion_is_narrow_and_audited(self):
+        rows=self.frames()
+        item=rows[0]["items"][1]
+        item["status"]="AMBIGUOUS_MOVING_ASSOCIATION"
+        d=dict(sources_truncated=False,source_count=1,sources=[dict(
+            stellar_conflicts=dict(count=1,nearest=[dict(residual_px=.03)]),
+            minimum_residual_px=3.6,other_moving_keys=[])])
+        item["point_association_diagnostics"]=d
+        out=correlate_satellite_sequence(rows,cfg((9,11),(9,11)))
+        self.assertEqual(out["status"],"UNIQUE_ANCHORED_SAMPLED_COMPETITION_CANDIDATE")
+        self.assertEqual(out["competition_resolution"]["excluded_stellar_only"][0]["photo"],1)
+        for change in ("tight","weak_star","truncated","other_moving"):
+            from copy import deepcopy
+            r=deepcopy(rows)
+            audit=r[0]["items"][1]["point_association_diagnostics"]
+            e=audit["sources"][0]
+            if change=="tight":e["minimum_residual_px"]=2.
+            elif change=="weak_star":e["stellar_conflicts"]["nearest"][0]["residual_px"]=.51
+            elif change=="truncated":audit["sources_truncated"]=True
+            else:e["other_moving_keys"]=["SATELLITE:1"]
+            out=correlate_satellite_sequence(r,cfg((9,11),(9,11)))
+            self.assertEqual(out["competition_resolution"]["status"],"UNREPRESENTED_COMPETING_HYPOTHESIS")
+            self.assertEqual(out["candidate_keys"],[])

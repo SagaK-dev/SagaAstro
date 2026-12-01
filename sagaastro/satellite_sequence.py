@@ -201,6 +201,20 @@ def _wide_hypothesis(report,item):
     if observed.keys()!=expected.keys():raise ValueError("incomplete wide-gate sample evidence")
     return dict(point=point,source_index=i,rivals=h["other_moving_keys"],samples=sorted(observed.items()))
 
+def _stellar_only_excluded(item):
+    """A full diagnostic may establish there is no eligible nonstellar hit.
+
+    Do not infer that the satellite is absent: only reject these point
+    hypotheses. Require strong stellar proximity and no tight satellite hit.
+    """
+    d=item.get("point_association_diagnostics") or {}
+    rows=d.get("sources",[])
+    return (d.get("sources_truncated") is False and 0<len(rows)==d.get("source_count")
+            and all(r["stellar_conflicts"]["count"]>0 and r["stellar_conflicts"]["nearest"]
+                    and r["stellar_conflicts"]["nearest"][0]["residual_px"]<=.5
+                    and r["minimum_residual_px"]>RESIDUAL_GATE_PX and not r["other_moving_keys"]
+                    for r in rows))
+
 def _resolve_competition(reports,by_photo,gaps):
     # Opt in only for actual ambiguous per-image satellite evidence. Require
     # one independently accepted anchor and all candidate orbit hypotheses.
@@ -214,9 +228,14 @@ def _resolve_competition(reports,by_photo,gaps):
     evidence=[{k:_wide_hypothesis(r,x) for k,x in s.items()} for r,s in zip(reports,by_photo)]
     # An ambiguous satellite without a complete representable hypothesis
     # is not disproved. This includes ambiguity at a different source.
-    for s,layer in zip(by_photo,evidence):
-        if any(x["status"]=="AMBIGUOUS_MOVING_ASSOCIATION" and layer[k] is None for k,x in s.items()):
-            return dict(base,status="UNREPRESENTED_COMPETING_HYPOTHESIS")
+    base["excluded_stellar_only"]=[]
+    for i,(s,layer) in enumerate(zip(by_photo,evidence),1):
+        for k,x in s.items():
+            if x["status"]!="AMBIGUOUS_MOVING_ASSOCIATION" or layer[k] is not None:continue
+            if _stellar_only_excluded(x):
+                base["excluded_stellar_only"].append(dict(photo=i,key=k,
+                    reason="ALL_HITS_WITHIN_0.5PX_OF_STAR_AND_OUTSIDE_2PX_SATELLITE_GATE"))
+            else:return dict(base,status="UNREPRESENTED_COMPETING_HYPOTHESIS")
     # A rival that hit the same point but cannot be represented by the
     # restricted hypothesis policy is unresolved, not disproved.
     for s,layer in zip(by_photo,evidence):
