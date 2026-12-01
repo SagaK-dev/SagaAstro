@@ -23,7 +23,7 @@ def run_batch(configuration,output):
     if len(raw)>262144:raise ValueError("config byte limit")
     cfg=strict_json(raw)
     keys={"format_version","site","catalog","manifest","labels","satellites","allow_prediction","photos"}
-    if not isinstance(cfg,dict) or set(cfg)!=keys or type(cfg["format_version"]) is not int or cfg["format_version"]!=1:raise ValueError("invalid discovery batch config")
+    if not isinstance(cfg,dict) or set(cfg) not in (keys,keys|{"satellite_sequence"}) or type(cfg["format_version"]) is not int or cfg["format_version"]!=1:raise ValueError("invalid discovery batch config")
     if type(cfg["allow_prediction"]) is not bool:raise ValueError("invalid EOP flag")
     if not isinstance(cfg["site"],dict) or set(cfg["site"])!={"latitude_deg","longitude_deg","height_m"}:raise ValueError("explicit observing site required")
     inputs={}
@@ -57,6 +57,10 @@ def run_batch(configuration,output):
         p=resolve(item["file"]);h=inputs[p.relative_to(base).as_posix()]
         if h in seen:raise ValueError("duplicate photo bytes")
         seen.add(h);_utc(item["start_utc"]);_utc(item["end_utc"]);photos.append((p,h,item))
+    sequence_config=cfg.get("satellite_sequence")
+    if "satellite_sequence" in cfg:
+        from .satellite_sequence import validate_sequence
+        validate_sequence(sequence_config,len(photos))
     root=Path(output)
     root.mkdir(parents=True,exist_ok=False)
     rows=[];by_target={};total=0
@@ -88,6 +92,9 @@ def run_batch(configuration,output):
         input_sha256=inputs,software={k:version(k) for k in ("astropy","astropy-iers-data","numpy","scipy","opencv-python","Pillow","sgp4")},
         photos=rows,target_summary=summary,identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         coverage="ONLY_LOCAL_REFERENCE_SET_AND_SAMPLED_TIMES",completion="REPORT_WRITTEN_NOT_SCIENTIFIC_ACCEPTANCE")
+    if sequence_config is not None:
+        from .satellite_sequence import correlate_satellite_sequence
+        result["satellite_sequence"]=correlate_satellite_sequence([x["report"] for x in rows],sequence_config)
     data=(json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)+"\n").encode("utf-8")
     if len(data)>MAX_JSON:raise ValueError("report byte limit")
     with (root/"search-report.json").open("xb") as f:f.write(data)

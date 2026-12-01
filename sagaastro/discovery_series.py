@@ -82,7 +82,7 @@ def discover_series(photos,catalog,labels,**common):
         passing=[];unresolved=False
         for fov,donors in candidates:
             # Copy only scalar FOV, never the donor rotation, time or catalog matches.
-            kwargs=dict(opts,horizontal_fov=fov)
+            kwargs=dict(opts,horizontal_fov=fov,_allow_tight_satellite=False)
             candidate_image,report=discover_photo(path,catalog,labels,**kwargs)
             if report["source_sha256"]!=original["source_sha256"]:
                 raise ValueError("photo changed between discovery passes")

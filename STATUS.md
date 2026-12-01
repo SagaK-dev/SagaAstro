@@ -159,3 +159,5 @@ P0 object benchmark added to catalog-stress CI: seven real-coordinate synthetic 
 ISS point audit: original artifact independently rehashed; ambiguity occurred after successful projection and exposure eligibility. Added explicit source/star/moving conflict reasons and additional fixed offset point/negative scenes. New measurements pending; no gate relaxation.
 
 ISS point conflict traced to HIP 67494 at 3.289px vs satellite residual 0.040px. Added bounded tight exact-time/caller-FOV point geometry with final reprojection/hull checks and near-star-only negative, pending CI. No scientific acceptance.
+
+3e8daebb run 46635006597 catalog-stress 142599075238 and target-search-smoke 142599075021 succeeded: original ISS point now passes, 5/5 satellite positives, 0 FP including HIP 67494-only negative. Added optional caller-ordered discrete satellite sequence association with explicit gap intervals, no identity/time promotion, same TLE, and bounded sampled points; CI pending.

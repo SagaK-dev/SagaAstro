@@ -53,7 +53,7 @@ def satellite_sample_times(start,end,count):
     return [start+(end-start)*i/(n-1) for i in range(n)],'BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS'
 
 def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,start_utc,end_utc,
-                   azimuth_deg=None,azimuth_tolerance_deg=45,horizontal_fov=None,satellites=(),allow_prediction=False,exposure_s=None):
+                   azimuth_deg=None,azimuth_tolerance_deg=45,horizontal_fov=None,satellites=(),allow_prediction=False,exposure_s=None,_allow_tight_satellite=True):
     import numpy as np
     coords=(number(latitude_deg,-90,90),number(longitude_deg,-180,180),number(height_m,-12000,100000))
     start,end=_utc(start_utc),_utc(end_utc);samples=_time_samples(start,end);middle=start+(end-start)/2
@@ -222,7 +222,7 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     # Only explicit fixed pinhole scale and exact exposure/time may use
     # tighter geometric separation. No automatic scale/radial model selection.
     precision=None
-    if start==end and exposure is not None and sat_records and basis=="CALLER_HORIZONTAL_FOV":
+    if _allow_tight_satellite and start==end and exposure is not None and sat_records and basis=="CALLER_HORIZONTAL_FOV":
         precision=local_precision_evidence(sources,stellar,fit["training_matches"],fit["withheld_matches"])
     moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW",precision=precision)
     if exposure is not None and sat_records:

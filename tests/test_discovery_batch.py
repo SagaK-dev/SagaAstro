@@ -54,7 +54,7 @@ class SeriesPolicyTests(unittest.TestCase):
         out,calls=self.run_series([donor,missing,another],{(1,60.):self.report("b"),(2,60.):self.report("c")},
             [{},{"start_utc":"target-b"},{"start_utc":"target-c"}])
         self.assertEqual(len(calls),5)
-        self.assertEqual(calls[3][1],dict(start_utc="target-b",horizontal_fov=60.))
+        self.assertEqual(calls[3][1],dict(start_utc="target-b",horizontal_fov=60.,_allow_tight_satellite=False))
         for r in out[1:]:
             self.assertEqual(r["model"]["basis"],"CROSS_PHOTO_FOV_PROPOSAL")
             self.assertEqual(r["series_recovery"]["status"],"UNIQUE_SUPPORTED_SCALE")
