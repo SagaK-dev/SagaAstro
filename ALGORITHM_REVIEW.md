@@ -16,3 +16,5 @@ Review status: IMPLEMENTED_EXPERIMENTAL, scientific acceptance NOT_ESTABLISHED. 
 Evaluation infrastructure added: source-bound blank labels, strict and sampled-inclusive policies, identity vs localization, full reviewed photo coverage with abstentions counted as missed. No real ground truth supplied yet. Tests synthetic only.
 
 Real-catalog stress measurement added (HYG v4.1 coordinates with synthetic JPEGs, fixed seed; not independent actual photo data). No accuracy threshold is asserted. This exposes dense-catalog/focal-budget failures instead of excluding them.
+
+Actual HYG-coordinate synthetic benchmark artifact 15472391408 (ZIP SHA256 3f4ba6b3d937c9ea161299573604f020bb687db6a7601a32af21d77b09677d2a verified) showed 0/24 correct in each of 4 modes, blank negative no false candidates. Fixed preliminary seed-only rotation refit, isolated ambiguous pairs, progressive bright index and tightened association; remeasurement pending. Do not claim completion.

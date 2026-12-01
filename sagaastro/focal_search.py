@@ -35,7 +35,8 @@ def estimate_focal(image,index,*,max_hypotheses=4096):
     # Catalog side order: angle opposite world index 0/1/2.
     cos2=np.cos(ang[:,2])**2
     qa=1-cos2;tree=cKDTree(index.vectors)
-    gate=np.radians(.24);radius=2*np.sin(gate/2)
+    # Separate proposal side tolerance from consensus angular gate.
+    gate=np.radians(.12);radius=2*np.sin(np.radians(.18)/2)
     candidates={}
     def rays(f,points):
         v=np.column_stack((points,np.full(len(points),f)))

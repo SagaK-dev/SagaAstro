@@ -131,3 +131,5 @@ Added independently configured offline photo batch, candidate summary and determ
 Previous run 46603921652 completed failure: 29 returned jobs success, macOS Python 3.12 cancelled; log unavailable (404), retry requested. Target-search-smoke and Ubuntu astronomy successful. Added independent review/evaluation tooling; latest CI pending.
 
 Added pinned-revision HYG v4.1 real-coordinate synthetic catalog stress job. CI pending; no actual observation acceptance.
+
+46603921652 retry completed success. 46619407492 catalog-stress artifact 15472391408 downloaded and SHA verified; HYG 4000-star synthetic benchmark all four modes 0/24 correct. Explicit FOV seed-pixel conflict; unknown FOV 4096 hypothesis limit. Fixed algorithm heuristics; new CI pending.

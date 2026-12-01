@@ -84,27 +84,36 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     refs=initial["stars"]
     # Build once per image; all catalog stars still compete at the pixel gate.
     # Limit seed subset to bright stars to bound dense triangle indexing.
-    seed_limit=min(len(refs),1500)
-    index=build_index(refs[:seed_limit],max_stars=5000,neighbors=10,radius_deg=45,triangle_gate_deg=.10,max_triangles=200000)
-    trials=[];passed=[];focal_diagnostic=None
-    if horizontal_fov is None:
-        from .focal_search import proposal_camera
-        camera,focal_diagnostic=proposal_camera(image,index)
-        # No silent fallback after ambiguity or budget exhaustion.
-        hypotheses=[(camera,"CONTINUOUS_PINHOLE_FOCAL_PROPOSAL")] if camera is not None else []
-    else:hypotheses=camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov)
-    for camera,basis in hypotheses:
-        fit=solve_photo_attitude(image,camera,refs,gate_px=5,shared_index=index,seed_catalog_limit=seed_limit)
-        trials.append(dict(focal_px=camera.focal_px,basis=basis,status=fit["diagnostic"],
-            withheld_matches=len(fit["withheld_matches"])))
-        if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS":passed.append((camera,basis,fit))
+    # Brightness-ranked progressive seed catalog. This is a bounded heuristic,
+    # not exhaustive across faint-star hypotheses. Full catalog participates
+    # in every pixel association and withheld gate.
+    tiers=sorted({min(len(refs),v) for v in (256,512,1500)})
+    trials=[];passed=[];focal_diagnostic=None;seed_limit=tiers[-1]
+    for seed_limit in tiers:
+        index=build_index(refs[:seed_limit],max_stars=5000,neighbors=10,radius_deg=45,triangle_gate_deg=.10,max_triangles=200000)
+        if horizontal_fov is None:
+            from .focal_search import proposal_camera
+            camera,focal_diagnostic=proposal_camera(image,index)
+            if camera is None:
+                trials.append(dict(seed_catalog_count=seed_limit,status=focal_diagnostic["status"],focal_px=None,basis="CONTINUOUS_PINHOLE_FOCAL_PROPOSAL",withheld_matches=0))
+                if focal_diagnostic["status"]!="NO_FOCAL_CONSENSUS":break
+                continue
+            hypotheses=[(camera,"CONTINUOUS_PINHOLE_FOCAL_PROPOSAL")]
+        else:hypotheses=camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov)
+        camera,basis=hypotheses[0]
+        fit=solve_photo_attitude(image,camera,refs,gate_px=2.,shared_index=index,seed_catalog_limit=seed_limit)
+        trials.append(dict(focal_px=camera.focal_px,basis=basis,status=fit["diagnostic"],seed_catalog_count=seed_limit,
+            training_matches=len(fit["training_matches"]),withheld_matches=len(fit["withheld_matches"]),seed=fit["seed"]))
+        if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS":
+            passed.append((camera,basis,fit));break
+        if fit["diagnostic"] in ("AMBIGUOUS_HYPOTHESES","SEARCH_LIMIT","EXTRACTION_UNRESOLVED","INSUFFICIENT_SOLVER_SOURCES"):break
     report=dict(format_version=1,source_sha256=meta["sha256"],source=meta["source_name"],image_shape=list(image.shape),
         geometry=meta["analysis_geometry"],start_utc=start.isoformat(),end_utc=end.isoformat(),sample_utc=[t.isoformat() for t in samples],
         site=dict(latitude_deg=coords[0],longitude_deg=coords[1],height_m=coords[2]),direction_hint_deg=azimuth_deg,
         direction_tolerance_deg=tol,trials=trials,catalog=catalog.metadata,label_provenance=labels["provenance"] if labels else None,
         time_status="CALLER_WINDOW_UNVERIFIED",identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",seed_catalog_count=seed_limit,
-        full_reference_count=len(refs),focal_diagnostic=focal_diagnostic,exposure_s=exposure,
+        full_reference_count=len(refs),seed_scope="BRIGHTNESS_PROGRESSIVE_NOT_EXHAUSTIVE",stellar_gate_px=2.,focal_diagnostic=focal_diagnostic,exposure_s=exposure,
         satellite_sampling_scope=sat_scope,satellite_sample_utc=[t.isoformat() for t in sat_times],
         satellite_max_sample_gap_s=max(((b-a).total_seconds() for a,b in zip(sat_times,sat_times[1:])),default=None),astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
     if len(passed)!=1:
@@ -156,7 +165,7 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         p=pixel(r,rotation,False)
         if p is not None:predicted.append(PredictedPoint(r["id"],*p,r["azimuth_deg"],r["altitude_deg"]))
     sources=[SimpleNamespace(**s) for s in fit["point_sources"]]
-    matches={m["catalog_id"]:m for m in associate(sources,predicted,5)["matches"]}
+    matches={m["catalog_id"]:m for m in associate(sources,predicted,2.)["matches"]}
     stellar={p.id:p for p in predicted};items=[]
     for p in predicted:
         m=matches.get(p.id)

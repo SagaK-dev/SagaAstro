@@ -61,7 +61,7 @@ def benchmark(source,output):
                 elapsed=perf_counter()-started
                 score=score_photo(r,truth,point_gate=5.,line_gate=8.,include_sampled=False)
                 cases.append(dict(field=seed,actual_fov_deg=fov,supplied_fov_deg=given,truth_star_count=len(truth),distractors=added,
-                    status=r["status"],focal_diagnostic=r.get("focal_diagnostic"),trials=r["trials"],
+                    status=r["status"],focal_diagnostic=r.get("focal_diagnostic"),trials=r["trials"],seed_catalog_count=r.get("seed_catalog_count"),
                     elapsed_host_s=elapsed,metrics=score["by_kind"]["STAR"],source_sha256=r["source_sha256"]))
         # Blank negative is included, rather than excluding unresolved frames.
         path=root/"blank.png";Image.fromarray(np.zeros((h,w),np.uint8)).save(path)

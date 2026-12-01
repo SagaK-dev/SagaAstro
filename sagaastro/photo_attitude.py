@@ -46,6 +46,14 @@ def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,s
     if seed["status"]!="HYPOTHESIS_ONLY":return fail(seed["status"])
     best=seed["best"];matrix=np.asarray(best["rotation_camera_to_enu"],float)
     if len(best["associations"])<4:return fail("INSUFFICIENT_SEED_MATCHES")
+    # The triangle hypothesis is initially fit on only three rays. Refit
+    # all of its seed-only angular correspondences before the pixel gate.
+    refs_by_id={r["id"]:r for r in refs}
+    pairs=best["associations"]
+    cam=np.asarray([camera.pixel_to_ray(sources[seed_ids[m["source_index"]]].x,sources[seed_ids[m["source_index"]]].y) for m in pairs])
+    world=np.asarray([horizontal_to_enu(refs_by_id[m["catalog_id"]]["azimuth_deg"],refs_by_id[m["catalog_id"]]["altitude_deg"]) for m in pairs])
+    u,_,vt=np.linalg.svd(world.T@cam);d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
+    matrix=u@d@vt
     h,w=image.shape[:2]
     def projections(rotation):
         rows=[]
@@ -58,12 +66,15 @@ def solve_photo_attitude(image,camera,references,*,gate_px=5,shared_index=None,s
         return associate(sources,projections(rotation),gate_px)["matches"]
     matches=matched(matrix)
     by_source={m["source_index"]:m for m in matches}
-    training=[]
+    training=[];rejected=[]
     for m in best["associations"]:
         i=seed_ids[m["source_index"]]
         match=by_source.get(i)
-        if match is None or match["catalog_id"]!=m["catalog_id"]:return fail("SEED_PIXEL_ASSOCIATION_CONFLICT")
+        if match is None or match["catalog_id"]!=m["catalog_id"]:
+            rejected.append(dict(source_index=i,catalog_id=m["catalog_id"]));continue
         training.append(match)
+    report["rejected_seed_matches"]=rejected
+    if len(training)<4 or 3*len(training)<2*len(best["associations"]):return fail("SEED_PIXEL_ASSOCIATION_CONFLICT")
     used={m["catalog_id"] for m in training};hold_set=set(hold_ids)
     withheld=[m for m in matches if m["source_index"] in hold_set and m["catalog_id"] not in used]
     report.update(training_matches=training,withheld_matches=withheld)

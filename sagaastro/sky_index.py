@@ -101,6 +101,6 @@ def solve_index(index,camera,sources,*,match_gate_deg=.12,max_hypotheses=1024):
     ranked=sorted(candidates.items(),key=lambda p:p[1][0],reverse=True)
     if not ranked:return report("NO_CONSENSUS")
     pairs,(score,r)=ranked[0]
-    if len(ranked)>1 and ranked[1][1][0][0]>=score[0]-1:return report("AMBIGUOUS_HYPOTHESES")
+    if any(other_score[0]>=score[0]-1 and not set(other)<=set(pairs) for other,(other_score,_) in ranked[1:]):return report("AMBIGUOUS_HYPOTHESES")
     return report("HYPOTHESIS_ONLY",dict(rotation_camera_to_enu=r.tolist(),rms_deg=-score[1],
                 associations=[dict(source_index=usable[a][0],catalog_id=index.ids[b]) for a,b in pairs]))
