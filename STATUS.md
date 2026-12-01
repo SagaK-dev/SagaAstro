@@ -113,3 +113,5 @@ Added P0 desktop target search and dedicated historical TLE/reference and synthe
 Previous bfd5e18 run 46596024791 completed success. P0 orientation-free known-intrinsics photo attitude solver integrated; synthetic positive and abstention tests added, CI pending. No independent real-sky validation.
 
 P0 known-intrinsics model builder and result alignment status added. GUI smoke exercises orientation-free model; latest CI pending.
+
+0e51a70 run 46599847919 first page 30 successful; target-search-smoke artifact 15463580652 present. Added rotated photo, competing pattern, distractor and wrong-intrinsics regressions. Latest CI pending.

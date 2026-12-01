@@ -140,3 +140,24 @@ class TargetSearchTests(unittest.TestCase):
             first=r["photos"][0]
             self.assertEqual(first["alignment"],"INSUFFICIENT_SOLVER_SOURCES")
             self.assertTrue(all(x["candidate"] is None and x["prediction"]["pixel_xy"] is None for x in first["targets"]))
+
+    def test_rotated_second_photo_orientation_free(self):
+        import numpy as np
+        from PIL import Image
+        from sagaastro.target_search import search
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p,expected=fixture(root,"SATELLITE")
+            model=root/"model.json";m=json.loads(model.read_text());m["orientation"]=None
+            model.write_text(json.dumps(m))
+            m["camera"]["cy"]=149
+            (root/"rotated-model.json").write_text(json.dumps(m))
+            with Image.open(root/"input-1.png") as im:rot=np.rot90(np.asarray(im)).copy()
+            Image.fromarray(rot).save(root/"rotated.png")
+            cfg=json.loads(p.read_text());cfg["photos"][1].update(file="rotated.png",model="rotated-model.json");p.write_text(json.dumps(cfg))
+            r=search(p,root/"rotated-out")
+            self.assertEqual([s["candidate_count"] for s in r["target_summary"]],[2,2],r["target_summary"])
+            actual=r["photos"][1]["targets"][1]["prediction"]["pixel_xy"]
+            want=[expected[1][1],299-expected[1][0]]
+            self.assertLess(max(abs(a-b) for a,b in zip(actual,want)),.5)
+            rotations=[np.asarray(f["alignment_solution"]["rotation_camera_to_enu"]) for f in r["photos"]]
+            self.assertGreater(np.linalg.norm(rotations[0]-rotations[1]),1.)

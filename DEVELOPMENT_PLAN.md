@@ -129,3 +129,5 @@ P0 typed desktop config editor and local multi-photo selection added. Dedicated 
 P0 orientation-free known-intrinsics search integrated with bounded triangle hypotheses and source-withheld residual gate. Next convenient model creation, rejection regressions, real catalog and actual photos. Unknown focal length and fully blind scale solve remain open.
 
 P0 model builder with explicit intrinsics and per-photo alignment diagnostics added. Next catalog setup and independent actual photo testing, plus scale estimation where possible.
+
+P0 strengthen orientation-free validation with changing raster orientation and false-hypothesis rejection. Actual catalog coverage and real photo acceptance remain required.
