@@ -148,3 +148,5 @@ Added non-grid focal, unknown-FOV end-to-end, duplicate-pattern and hypothesis-b
 46602910126 dedicated 142488365489 PASS including non-grid focal and unknown-FOV photo, ambiguity/budget and moving conflict tests. Ubuntu 142488365250 287 discovered/276 passed/11 skips. New short-window sample budget and exact exposure full-line synthetic regression pending. Actual photo precision and broad satellite pass coverage not established.
 
 Batch regression checks two photos, unknown scale, independent exact midpoint/exposure, star/satellite point/line outputs, recomputation and PNG modification/duplicate rejection. Latest CI pending.
+
+46603921652 target-search-smoke 142491758147 passed 22 tests plus GUI smokes; Ubuntu 142491758288 290 discovered/277 passed/13 skips. Overall failed with cancelled 142491758409; retry requested. New evaluation tests cover localization mismatch, abstention, sampled policy, source coordinates, unordered line, blank review and hash mismatch. CI pending.

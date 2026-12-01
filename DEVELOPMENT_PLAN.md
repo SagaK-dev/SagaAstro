@@ -143,3 +143,5 @@ P0 default continuous centered-pinhole focal proposal integrated. Remaining arbi
 P0 short-window satellite temporal sampling and explicit fixed-camera exposure trail association added. Broader than 120 s still coarse; real camera tests, independent labeled sky, catalog completeness and orbit timing uncertainty remain blockers. UI deferred.
 
 Non-GUI per-photo discovery batch and verification added for real-data acceptance work. Review gate: no scientific completion until independent photo set, historical TLE provenance, calibration uncertainty, missed events and false candidate metrics. UI deferred.
+
+P0 independent labeled discovery evaluation infrastructure implemented. Next actual reference-catalog stress and independent actual camera data; metrics not invented.

@@ -127,3 +127,5 @@ P0 continuous pinhole focal proposal from angular pair quadratic, seed-only refi
 05edb3c run 46602615637 completed success. ffad9ca run 46602910126 dedicated 142488365489 passed 6 target + 3 attitude + 1 model + 4 discovery + 2 focal + 3 motion tests and GUI smokes; Ubuntu 287 discovered/276 passed/11 optional skips. Short-window satellite sampling and exact exposure trail association added, new CI pending.
 
 Added independently configured offline photo batch, candidate summary and deterministic recomputation verifier. CI pending. UI design unchanged; P0 real photo acceptance not established.
+
+Previous run 46603921652 completed failure: 29 returned jobs success, macOS Python 3.12 cancelled; log unavailable (404), retry requested. Target-search-smoke and Ubuntu astronomy successful. Added independent review/evaluation tooling; latest CI pending.
