@@ -198,3 +198,5 @@ Long-window implementation: vectorized EOP table selection with per-grid status 
 Long-window tests: 4h grid bounds, chord proposal/no gap bridging and overflow; vector vs scalar topocentric projection at five exact epochs and stale TLE; long-sweep star preservation, unique nonstellar source, near-star and moving/source conflicts, tight reporting threshold and budget abstention. Three fixed 30min/2h synthetic scenes, asymmetric off-grid truth, positive/absent, enforced regression. CI pending.
 
 Sequence long-window policy tests include mixed short/long windows with multiple viable paths, competing IDs, unresolved budget, >512 samples within valid long budget, malformed counts, ambiguous points, and different TLEs. Pending CI.
+
+Expanded catalog_objects integration: 4h end-to-end and mixed 30min/2h/4h sequence, independent image solves, positive cadence, absent middle, incompatible cadence, reverse order, synthetic identical-orbit distinct-ID rival. Preserve deliberate ambiguity as a miss in aggregate rather than omit it. CI pending.

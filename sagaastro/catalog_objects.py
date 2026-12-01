@@ -29,6 +29,11 @@ ORION=((27989,25336),(27989,26727),(25336,25930),(26727,26311),
 ORION_NAME="Orion (illustrative chords)"
 PLANETS=("mercury","venus","mars","jupiter","saturn")
 
+def rival_tle(line,norad="99999"):
+    """Synthetic indistinguishable orbit under a different ID; not a real TLE."""
+    body=line[:2]+norad+line[7:68]
+    return body+str(sum(int(c) if c.isdigit() else 1 if c=="-" else 0 for c in body)%10)
+
 def summarize(cases,policy):
     result={}
     for kind in KINDS:
@@ -82,7 +87,7 @@ def benchmark(source,output):
             segments=[dict(name=ORION_NAME,a="HIP "+str(a),b="HIP "+str(b)) for a,b in ORION]))
         labels=load_labels(labels_file,cat)
         cases=[];sequence_frames={};w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
-        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None):
+        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None,competing_tle=False):
             basis=np.asarray(Orientation(az,alt,roll).basis());f=w/(2*tan(radians(fov)/2))
             def pixel(row):
                 x,y,z=basis@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"]))
@@ -130,6 +135,9 @@ def benchmark(source,output):
             Image.fromarray(np.clip(np.rint(img),0,250).astype(np.uint8)).save(image_path)
             sats=[dict(name="Historical ISS fixture",line1=L1,line2=L2,source="Astropy satellite-coordinate documentation example")] if target and target.startswith("SATELLITE:") else []
             before,after=window if isinstance(window,tuple) else (window,window)
+            if competing_tle:
+                sats.append(dict(name="Synthetic identical-orbit rival",line1=rival_tle(L1),line2=rival_tle(L2),
+                    source="Artificial adversarial fixture, not a real satellite"))
             start=t-timedelta(seconds=before);end=t+timedelta(seconds=after)
             started=perf_counter()
             image,r=discover_photo(image_path,cat,labels if pattern else None,**site,start_utc=start,end_utc=end,
@@ -143,10 +151,10 @@ def benchmark(source,output):
                 supplied_start=start.isoformat(),supplied_end=end.isoformat(),actual_fov_deg=fov,supplied_fov_deg=None if unknown_fov else fov,
                 actual_roll_deg=roll,exposure_s=exposure,truth=truth,status=r["status"],elapsed_host_s=elapsed,
                 scores=scores,overlay_changed=bool(np.any(overlay!=render_selection(image,r,[]))),
-                moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target],
+                moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target or (competing_tle and x["kind"]=="SATELLITE")],
                 patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"],
                 long_window=r.get("satellite_long_window")))
-            if name.startswith("sequence-"):sequence_frames[name]=r
+            if name.startswith(("sequence-","iss-long-")):sequence_frames[name]=r
         key="BODY:"+planet["name"]
         run("planet-exact",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,301,target=key,path_dirs=[planet])
         run("planet-window",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,-14.,302,target=key,path_dirs=[planet],window=300,unknown_fov=True)
@@ -186,7 +194,17 @@ def benchmark(source,output):
                 ("iss-long-2h",(1733.13,5466.87),331,True),
                 ("iss-long-2h-absent",(1733.13,5466.87),332,False)):
             run(name,pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,seed,target=sk,path_dirs=[d],window=window,with_object=present)
-        long_cases=[c for c in cases if c["case"].startswith("iss-long-")]
+        # Two additional independently solved photos of the same pass,
+        # mixed 30 min / 2 h / 4 h windows with different camera rolls.
+        for offset,window,roll,seed in ((20,(703.31,1096.69),-8,340),
+                (60,(4133.17,10266.83),21,341)):
+            t=st+timedelta(seconds=offset);d=satellite_direction(sat,t,**pacific)
+            run(f"iss-long-sequence-{offset}",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,roll,seed,
+                target=sk,path_dirs=[d],window=window)
+        t=st+timedelta(seconds=40);d=satellite_direction(sat,t,**pacific)
+        run("iss-long-rival",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,342,
+            target=sk,path_dirs=[d],window=(901.37,898.63),competing_tle=True)
+        long_cases=[c for c in cases if c["case"].startswith("iss-long-") and c["case"]!="iss-long-rival"]
         long_tests=[]
         for c in long_cases:
             expected=0 if c["case"].endswith("absent") else 1
@@ -209,6 +227,27 @@ def benchmark(source,output):
             audit=correlate_satellite_sequence(reports,dict(adjacent_gap_s=gaps))
             passed=audit["status"]==want and (want!="UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" or audit["candidate_keys"]==[sk])
             sequence_tests.append(dict(case=name,expected=want,passed=passed,audit=audit))
+        wide=[sequence_frames[n] for n in ("iss-long-sequence-20","iss-long-2h","iss-long-sequence-60")]
+        wide_absent=[wide[0],sequence_frames["iss-long-2h-absent"],wide[2]]
+        wide_rival=[wide[0],sequence_frames["iss-long-rival"],wide[2]]
+        for name,reports,gaps,want in (
+            ("long_mixed_30min_2h_4h",wide,[[19,21],[19,21]],"UNIQUE_SAMPLED_SEQUENCE_CANDIDATE"),
+            ("long_absent_middle",wide_absent,[[19,21],[19,21]],"NO_COMPLETE_SAMPLED_SEQUENCE"),
+            ("long_wrong_cadence",wide,[[2,4],[2,4]],"NO_COMPLETE_SAMPLED_SEQUENCE"),
+            ("long_reverse_order",list(reversed(wide)),[[19,21],[19,21]],"NO_COMPLETE_SAMPLED_SEQUENCE"),
+            ("long_competing_orbit_middle",wide_rival,[[19,21],[19,21]],"NO_COMPLETE_SAMPLED_SEQUENCE")):
+            audit=correlate_satellite_sequence(reports,dict(adjacent_gap_s=gaps))
+            passed=audit["status"]==want and (want!="UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" or audit["candidate_keys"]==[sk])
+            sequence_tests.append(dict(case=name,expected=want,passed=passed,audit=audit))
+        rival_case=next(c for c in cases if c["case"]=="iss-long-rival")
+        rival_statuses={x["key"]:x["status"] for x in rival_case["moving"]}
+        rival_audit=rival_case["long_window"]
+        rival_pass=(rival_statuses=={sk:"AMBIGUOUS_MOVING_ASSOCIATION","SATELLITE:99999":"AMBIGUOUS_MOVING_ASSOCIATION"}
+            and rival_audit is not None and rival_audit["coarse_total"]<=4096 and rival_audit["refined_total"]<=1024
+            and not rival_audit["any_refinement_truncated"]
+            and rival_case["scores"]["including_sampled"]["by_kind"]["SATELLITE"]["identity_and_position"]["fp"]==0)
+        long_tests.append(dict(case="iss-long-rival",passed=rival_pass,expected="TWO_AMBIGUOUS_IDENTICAL_ORBIT_IDS",
+            statuses=rival_statuses,audit=rival_audit))
         result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
             catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
             planet_fixture_selection=dict(dates=list(dates),hours_utc=[12,15,18,21],minimum_altitude_deg=15,maximum_sun_altitude_deg=-12,selected_planet=planet["name"],selected_utc=pt.isoformat(),selected_altitude_deg=planet["altitude_deg"]),
