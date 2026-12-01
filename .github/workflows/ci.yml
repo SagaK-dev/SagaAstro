@@ -344,6 +344,7 @@ jobs:
       - run: python -m unittest discover -s tests -p "test_discovery_motion.py" -v
       - run: python -m unittest discover -s tests -p "test_discovery_batch.py" -v
       - run: python -m unittest discover -s tests -p "test_discovery_evaluation.py" -v
+      - run: python -m unittest discover -s tests -p "test_radial_refinement.py" -v
       - run: PYTHONPATH=. xvfb-run -a python tests/discovery_gui_smoke.py
       - uses: actions/upload-artifact@v4
         with:

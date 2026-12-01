@@ -106,6 +106,13 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
             training_matches=len(fit["training_matches"]),withheld_matches=len(fit["withheld_matches"]),seed=fit["seed"]))
         if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS":
             passed.append((camera,basis,fit));break
+        if fit.get("seed") and fit["seed"]["status"]=="HYPOTHESIS_ONLY":
+            from .radial_refinement import recover_radial
+            recovered,diagnostic=recover_radial(camera,fit,refs,w,h)
+            trials[-1]["radial_recovery"]=diagnostic
+            if recovered is not None:
+                refined,updated=recovered
+                passed.append((refined,"LOCAL_RADIAL_RECOVERY",updated));break
         if fit["diagnostic"] in ("AMBIGUOUS_HYPOTHESES","SEARCH_LIMIT","EXTRACTION_UNRESOLVED","INSUFFICIENT_SOLVER_SOURCES"):break
     report=dict(format_version=1,source_sha256=meta["sha256"],source=meta["source_name"],image_shape=list(image.shape),
         geometry=meta["analysis_geometry"],start_utc=start.isoformat(),end_utc=end.isoformat(),sample_utc=[t.isoformat() for t in samples],

@@ -149,3 +149,5 @@ P0 independent labeled discovery evaluation infrastructure implemented. Next act
 P0 actual catalog coordinate stress measurement added; inspect results and fix bottlenecks before independent photo acceptance.
 
 P0 real-coordinate dense-catalog failure reproduced and corrected for two synthetic fields. Require pinned fixture regression in CI. Next diversify independent real camera photos and actual moving-body/satellite cases, review missed 50deg star, lens distortion, wide date windows. UI unchanged.
+
+P0 local radial recovery integrated conservatively; next broaden real-coordinate synthetic stress to varied fields, distorted images, actual photo labels, and inspect failures. No UI changes.
