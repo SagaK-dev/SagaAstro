@@ -129,3 +129,5 @@ P0 continuous pinhole focal proposal from angular pair quadratic, seed-only refi
 Added independently configured offline photo batch, candidate summary and deterministic recomputation verifier. CI pending. UI design unchanged; P0 real photo acceptance not established.
 
 Previous run 46603921652 completed failure: 29 returned jobs success, macOS Python 3.12 cancelled; log unavailable (404), retry requested. Target-search-smoke and Ubuntu astronomy successful. Added independent review/evaluation tooling; latest CI pending.
+
+Added pinned-revision HYG v4.1 real-coordinate synthetic catalog stress job. CI pending; no actual observation acceptance.

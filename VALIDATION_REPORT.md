@@ -150,3 +150,5 @@ Added non-grid focal, unknown-FOV end-to-end, duplicate-pattern and hypothesis-b
 Batch regression checks two photos, unknown scale, independent exact midpoint/exposure, star/satellite point/line outputs, recomputation and PNG modification/duplicate rejection. Latest CI pending.
 
 46603921652 target-search-smoke 142491758147 passed 22 tests plus GUI smokes; Ubuntu 142491758288 290 discovered/277 passed/13 skips. Overall failed with cancelled 142491758409; retry requested. New evaluation tests cover localization mismatch, abstention, sampled policy, source coordinates, unordered line, blank review and hash mismatch. CI pending.
+
+Catalog stress benchmark uses actual HYG v4.1 coordinates (CC BY-SA 4.0), synthetic rendering, explicit and unknown FOV, distractors and blank negative; CI pending. Distinguish measurement job success from candidate accuracy.
