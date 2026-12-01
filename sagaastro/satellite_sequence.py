@@ -7,9 +7,10 @@ from bisect import bisect_left,bisect_right
 from datetime import timedelta
 from math import isfinite
 from .astronomy import _utc
+from .satellite_window import SCOPE as LONG_SCOPE,COARSE_TOTAL,REFINE_TOTAL,MAX_WINDOW_S
 
 POINT_STATES={"GEOMETRIC_POINT_CANDIDATE","SAMPLED_POINT_COINCIDENCE"}
-SCOPES={"EXACT_CALLER_TIME","BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS"}
+SCOPES={"EXACT_CALLER_TIME","BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS",LONG_SCOPE}
 MAX_SAMPLES=512
 RESIDUAL_GATE_PX=2.
 
@@ -25,6 +26,20 @@ def validate_sequence(config,n):
             raise ValueError("sequence gap bounds must be 0.001–600 seconds")
     return gaps
 
+def _long_budget_state(report):
+    """Validate bounded search metadata; never treat overflow as a rejection."""
+    if report.get("satellite_sampling_scope")!=LONG_SCOPE:return False
+    if report.get("status")!="CANDIDATE_LIST_AVAILABLE":return True
+    audit=report.get("satellite_long_window")
+    if not isinstance(audit,dict):raise ValueError("missing long-window search audit")
+    c,r=audit["coarse_total"],audit["refined_total"]
+    if (type(c) is not int or type(r) is not int or not 1<=c<=COARSE_TOTAL or not 0<=r<=REFINE_TOTAL
+        or type(audit["any_refinement_truncated"]) is not bool):
+        raise ValueError("invalid long-window budget audit")
+    duration=(_utc(report["end_utc"])-_utc(report["start_utc"])).total_seconds()
+    if not 120<duration<=MAX_WINDOW_S:raise ValueError("invalid long-window duration")
+    return audit["any_refinement_truncated"]
+
 def _sample_points(report,item):
     if (report.get("status")!="CANDIDATE_LIST_AVAILABLE" or
         report.get("satellite_sampling_scope") not in SCOPES or
@@ -32,7 +47,22 @@ def _sample_points(report,item):
         return []
     if len(item.get("detected_points",[]))!=1:return []
     matches=(item.get("association") or {}).get("sampled_matches",[])
-    if not 1<=len(matches)<=MAX_SAMPLES: return []
+    limit=MAX_SAMPLES
+    if report["satellite_sampling_scope"]==LONG_SCOPE:
+        if _long_budget_state(report) or item.get("window_budget_unresolved"):return []
+        audit=item.get("window_search")
+        if (not isinstance(audit,dict) or item.get("sampling_scope")!=LONG_SCOPE or audit.get("method")!=LONG_SCOPE
+            or item["status"]!="SAMPLED_POINT_COINCIDENCE"
+            or (item.get("association") or {}).get("basis")!="LONG_WINDOW_NONSTELLAR_SAMPLED_COINCIDENCE"):
+            raise ValueError("invalid long-window point evidence")
+        c,r=audit["coarse_count"],audit["refined_count"]
+        if (type(c) is not int or type(r) is not int or not 1<=c<=COARSE_TOTAL or not 0<=r<=REFINE_TOTAL
+            or c+r!=len(item["samples"]) or c>report["satellite_long_window"]["coarse_total"]
+            or r>report["satellite_long_window"]["refined_total"]):
+            raise ValueError("invalid long-window sample count")
+        if audit["refinement"]["truncated"]:return []
+        limit=c+r
+    if not 1<=len(matches)<=limit: return []
     start,end=_utc(report["start_utc"]),_utc(report["end_utc"])
     valid={_utc(s["utc"]) for s in item["samples"] if s.get("status")=="PREDICTED" and s.get("pixel_xy") is not None}
     rows={}
@@ -47,7 +77,7 @@ def _paths(layers,gaps):
     """Count complete sampled paths and recover every viable time per layer.
 
     Prefix sums avoid enumeration; integer counts are exact within the
-    8-photo / 512-sample limit. Backward pass excludes dead-end prefixes.
+    8-photo / bounded per-photo sample limit. Backward pass excludes dead-end prefixes.
     """
     times=[[x[0] for x in row] for row in layers]
     forward=[[1]*len(times[0])]
@@ -75,6 +105,9 @@ def correlate_satellite_sequence(reports,config):
         identity="NOT_ESTABLISHED",time_solution="NOT_ESTABLISHED",
         continuous_coverage="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         coverage="SUPPLIED_TLES_AND_ACCEPTED_POINT_SAMPLES_ONLY")
+    unresolved_photos=[i+1 for i,r in enumerate(reports) if _long_budget_state(r)]
+    base.update(photo_sampling_scopes=[r.get("satellite_sampling_scope") for r in reports],
+        unresolved_long_window_photos=unresolved_photos)
     by_photo=[]
     for r in reports:
         sats={}
@@ -105,5 +138,9 @@ def correlate_satellite_sequence(reports,config):
                 for i,ids in enumerate(viable)]
         trials.append(trial)
     passed=[x["key"] for x in trials if x["compatible_path_count"]]
-    status="UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" if len(passed)==1 else "COMPETING_SAMPLED_SEQUENCES" if passed else "NO_COMPLETE_SAMPLED_SEQUENCE"
-    return dict(base,status=status,candidate_keys=passed,trials=trials)
+    # An unfinished broad search may hide a competing complete sequence.
+    # Preserve diagnostics but do not publish a unique/selected sequence.
+    status=("SEQUENCE_SEARCH_BUDGET_UNRESOLVED" if unresolved_photos else
+            "UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" if len(passed)==1 else
+            "COMPETING_SAMPLED_SEQUENCES" if passed else "NO_COMPLETE_SAMPLED_SEQUENCE")
+    return dict(base,status=status,candidate_keys=[] if unresolved_photos else passed,trials=trials)

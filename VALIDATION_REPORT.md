@@ -196,3 +196,5 @@ Added real-solver rough-time sequence benchmark (three distinct renders, +/-2s w
 Long-window implementation: vectorized EOP table selection with per-grid status codes, SGP4 array and topocentric transformations, per-time stellar SVD rotation, bounded global sample counts, local proposal-only refinement, no interpolation acceptance or silently truncated proposal selection. Long sweep does not erase existing stellar matches solely because a path crosses them. New CI pending.
 
 Long-window tests: 4h grid bounds, chord proposal/no gap bridging and overflow; vector vs scalar topocentric projection at five exact epochs and stale TLE; long-sweep star preservation, unique nonstellar source, near-star and moving/source conflicts, tight reporting threshold and budget abstention. Three fixed 30min/2h synthetic scenes, asymmetric off-grid truth, positive/absent, enforced regression. CI pending.
+
+Sequence long-window policy tests include mixed short/long windows with multiple viable paths, competing IDs, unresolved budget, >512 samples within valid long budget, malformed counts, ambiguous points, and different TLEs. Pending CI.

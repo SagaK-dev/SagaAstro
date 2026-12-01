@@ -53,3 +53,56 @@ class SequenceTests(unittest.TestCase):
             brute=[p for p in product(range(4),repeat=3) if all(lo<=(layers[i+1][p[i+1]][0]-layers[i][p[i]][0]).total_seconds()<=hi for i,(lo,hi) in enumerate(gaps))]
             self.assertEqual(count,len(brute))
             self.assertEqual(viable,[sorted({p[i] for p in brute}) for i in range(3)])
+
+
+def long_report(i,*items,overflow=False):
+    from sagaastro.satellite_window import SCOPE
+    rows=[]
+    for item in items:
+        item=dict(item,sampling_scope=SCOPE,window_budget_unresolved=overflow,
+            window_search=dict(method=SCOPE,coarse_count=len(item["samples"]),refined_count=0,
+                               refinement=dict(truncated=overflow)))
+        item["association"]=dict(item["association"],basis="LONG_WINDOW_NONSTELLAR_SAMPLED_COINCIDENCE")
+        rows.append(item)
+    r=report(i,*rows,scope=SCOPE)
+    r.update(end_utc=utc(7200),satellite_long_window=dict(coarse_total=sum(len(x["samples"]) for x in rows) or 1,
+        refined_total=0,any_refinement_truncated=overflow))
+    return r
+
+class LongSequenceTests(unittest.TestCase):
+    def test_mixed_scopes_and_multiple_complete_paths(self):
+        rows=[long_report(1,sat("SATELLITE:1",[1,2,3])),
+              report(2,sat("SATELLITE:1",[11,12])),
+              long_report(3,sat("SATELLITE:1",[21,22,999]))]
+        out=correlate_satellite_sequence(rows,cfg((10,10),(10,10)))
+        self.assertEqual(out["status"],"UNIQUE_SAMPLED_SEQUENCE_CANDIDATE")
+        self.assertEqual(out["trials"][0]["compatible_path_count"],2)
+        self.assertEqual(out["time_solution"],"NOT_ESTABLISHED")
+        self.assertEqual(out["trials"][0]["sample_counts"],[3,2,3])
+        self.assertEqual([len(p["compatible_samples"]) for p in out["trials"][0]["photos"]],[2,2,2])
+
+    def test_competing_ids_and_unresolved_budget(self):
+        a=long_report(1,sat("SATELLITE:1",[1]),sat("SATELLITE:2",[2]))
+        b=long_report(2,sat("SATELLITE:1",[11]),sat("SATELLITE:2",[12]))
+        self.assertEqual(correlate_satellite_sequence([a,b],cfg((10,10)))["status"],"COMPETING_SAMPLED_SEQUENCES")
+        b["satellite_long_window"]["any_refinement_truncated"]=True
+        r=correlate_satellite_sequence([a,b],cfg((10,10)))
+        self.assertEqual(r["status"],"SEQUENCE_SEARCH_BUDGET_UNRESOLVED")
+        self.assertEqual(r["candidate_keys"],[])
+        self.assertEqual(r["unresolved_long_window_photos"],[2])
+
+    def test_large_long_sample_set_and_bad_audit(self):
+        a=long_report(1,sat("SATELLITE:1",list(range(600))))
+        b=long_report(2,sat("SATELLITE:1",[610]))
+        r=correlate_satellite_sequence([a,b],cfg((20,20)))
+        self.assertEqual(r["trials"][0]["compatible_path_count"],1)
+        self.assertEqual(r["trials"][0]["sample_counts"],[600,1])
+        a["items"][0]["window_search"]["coarse_count"]=599
+        with self.assertRaises(ValueError):correlate_satellite_sequence([a,b],cfg((20,20)))
+
+    def test_long_ambiguous_or_missing_evidence_not_promoted(self):
+        a=long_report(1,sat("SATELLITE:1",[1]))
+        b=long_report(2,sat("SATELLITE:1",[11],status="AMBIGUOUS_MOVING_ASSOCIATION"))
+        self.assertEqual(correlate_satellite_sequence([a,b],cfg((10,10)))["status"],"NO_COMPLETE_SAMPLED_SEQUENCE")
+        b=long_report(2,sat("SATELLITE:1",[11],sha="different"))
+        self.assertEqual(correlate_satellite_sequence([a,b],cfg((10,10)))["status"],"NO_COMPLETE_SAMPLED_SEQUENCE")
