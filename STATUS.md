@@ -137,3 +137,5 @@ Added pinned-revision HYG v4.1 real-coordinate synthetic catalog stress job. CI 
 7f150b3 catalog-stress 46620014557/142546968480 completed success; artifact 15471438899 downloaded and SHA verified. Same HYG source/subset, 94/96 repeated star instances correct and 0 FP (50deg 23/24 twice; 70deg 24/24 twice). Added pinned-fixture regression gate; newest CI pending. Real sky NOT_ESTABLISHED.
 
 4e2f12d catalog regression passed; previous overall run 46620370243 still queued (first page 29 success/1 queued). Added local radial k1 fallback for unique but failed initial pose; tests pending.
+
+Added four-field catalog diversity measurement; new CI pending.

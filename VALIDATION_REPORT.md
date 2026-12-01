@@ -158,3 +158,5 @@ Catalog stress benchmark uses actual HYG v4.1 coordinates (CC BY-SA 4.0), synthe
 46620014557/142546968480 catalog-stress success; artifact 15471438899 ZIP SHA256 8e7e845d6ae7da92a5afd10e44e615cb67ef931f1939471552097cae23fac4b1 verified. HYG source and subset hashes identical to initial 46619407492. 50deg explicit/unknown TP23 FP0 FN1 each; 70deg explicit/unknown TP24 FP0 FN0 each; blank TP0 FP0 FN0. Unknown FOV 243/183 hypotheses, focal 686.1897556436747/457.0301097895756 px. Regression gate added with pinned input hashes and exact fixture case list; new CI pending. No real photos or independent accuracy claim.
 
 Radial refinement tests added for signed k1, zero model, overlapping/incorrect withheld identities; new CI pending. No actual camera calibration or independent accuracy claim.
+
+Eight intended diverse searches with per-object localization, source hashes, misses and FP; CI pending.
