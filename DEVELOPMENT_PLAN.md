@@ -137,3 +137,5 @@ User priority expanded: rough date/time/direction camera-photo discovery, candid
 P0 discovery GUI and local HYG/Western importer implemented. Next measured scale/time search coverage, real catalog integration and independent actual camera photo acceptance.
 
 P0 algorithm only: optimize seed search, distinguish sampled motion coincidence from exact-time candidate, explicit abstention. Continuous scale search and satellite temporal coverage remain open; actual data acceptance not yet established.
+
+P0 default continuous centered-pinhole focal proposal integrated. Remaining arbitrary distortion, dense actual sky catalog coverage, actual camera imagery and satellite window/trail uncertainty. UI deferred.

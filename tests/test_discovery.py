@@ -50,3 +50,15 @@ class DiscoveryTests(unittest.TestCase):
         from sagaastro.discovery import camera_hypotheses
         self.assertEqual(len(camera_hypotheses(300,200,{})),9)
         self.assertEqual(len(camera_hypotheses(300,200,{"focal_length_35mm":35})),3)
+
+    def test_no_fov_required(self):
+        from sagaastro.discovery import discover_photo
+        from sagaastro.catalog import load_catalog
+        from test_target_search import fixture
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);config,_=fixture(p,"SATELLITE");cfg=json.loads(config.read_text())
+            cat=load_catalog(p/"stars.csv",p/"manifest.json");utc=cfg["photos"][0]["utc_mid"]
+            _,r=discover_photo(p/"input-0.png",cat,None,**cfg["site"],start_utc=utc,end_utc=utc)
+            self.assertEqual(r["status"],"CANDIDATE_LIST_AVAILABLE",r)
+            self.assertLess(abs(r["model"]["camera"]["focal_px"]-200),2)
+            self.assertEqual(r["model"]["basis"],"CONTINUOUS_PINHOLE_FOCAL_PROPOSAL")

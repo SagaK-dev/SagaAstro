@@ -1,0 +1,36 @@
+import unittest
+from importlib.util import find_spec
+
+@unittest.skipUnless(all(find_spec(x) for x in ("numpy","scipy","cv2")),"focal solver dependencies absent")
+class FocalTests(unittest.TestCase):
+    def fixture(self,focal=267.3,duplicate=False):
+        import numpy as np
+        from sagaastro.distortion import DistortedCamera
+        from sagaastro.optics import Orientation,enu_to_horizontal
+        from sagaastro.sky_index import build_index
+        cam=DistortedCamera(focal,179.5,139.5)
+        ori=Orientation(30,45,13)
+        points=[(42,35),(111,42),(229,32),(303,51),(70,125),(165,100),(270,136),(47,218),(145,242),(252,224),(308,235),(202,190)]
+        yy,xx=np.indices((280,360));img=np.full((280,360),5.,float);refs=[]
+        for i,(x,y) in enumerate(points):
+            img+=(180-i*3)*np.exp(-((xx-x)**2+(yy-y)**2)/4)
+            h=enu_to_horizontal(ori.camera_to_enu(cam.pixel_to_ray(x,y)))
+            refs.append(dict(id=f"s{i}",azimuth_deg=h["azimuth_deg"],altitude_deg=h["altitude_deg"]))
+        if duplicate:refs += [dict(r,id="copy-"+r["id"],azimuth_deg=(r["azimuth_deg"]+135)%360) for r in refs]
+        index=build_index(refs,neighbors=10,radius_deg=45,triangle_gate_deg=.10)
+        return img.astype(np.uint8),refs,index
+    def test_continuous_focal_non_grid(self):
+        from sagaastro.focal_search import proposal_camera
+        from sagaastro.photo_attitude import solve_photo_attitude
+        image,refs,index=self.fixture()
+        cam,r=proposal_camera(image,index)
+        self.assertIsNotNone(cam,r)
+        self.assertLess(abs(cam.focal_px-267.3),.5)
+        fit=solve_photo_attitude(image,cam,refs,shared_index=index)
+        self.assertEqual(fit["diagnostic"],"WITHHELD_RESIDUAL_GATE_PASS",fit)
+    def test_ambiguity_and_budget(self):
+        from sagaastro.focal_search import estimate_focal
+        image,_,index=self.fixture(duplicate=True)
+        r=estimate_focal(image,index)
+        self.assertEqual(r["status"],"AMBIGUOUS_FOCAL_HYPOTHESES",r)
+        self.assertEqual(estimate_focal(image,index,max_hypotheses=1)["status"],"FOCAL_SEARCH_LIMIT")

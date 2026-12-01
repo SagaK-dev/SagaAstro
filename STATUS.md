@@ -121,3 +121,5 @@ Previous 0742966 run 46600221664 completed success. Added experimental rough-win
 Added multi-photo discovery GUI, local reference importer and dedicated synthetic discovery tests. CI pending. Real catalog and photos not yet evaluated.
 
 67df979 run 46601741838 completed success, discovery GUI and 3 discovery tests passed. P0 algorithm review: shared seed index, explicit motion candidate conflict graph and negative sample diagnostics added. Latest CI pending.
+
+P0 continuous pinhole focal proposal from angular pair quadratic, seed-only refinement and withheld validation added; no UI additions. Dedicated tests pending.

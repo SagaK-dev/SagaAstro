@@ -75,8 +75,14 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     # Limit seed subset to bright stars to bound dense triangle indexing.
     seed_limit=min(len(refs),1500)
     index=build_index(refs[:seed_limit],max_stars=5000,neighbors=10,radius_deg=45,triangle_gate_deg=.10,max_triangles=200000)
-    trials=[];passed=[]
-    for camera,basis in camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov):
+    trials=[];passed=[];focal_diagnostic=None
+    if horizontal_fov is None:
+        from .focal_search import proposal_camera
+        camera,focal_diagnostic=proposal_camera(image,index)
+        # No silent fallback after ambiguity or budget exhaustion.
+        hypotheses=[(camera,"CONTINUOUS_PINHOLE_FOCAL_PROPOSAL")] if camera is not None else []
+    else:hypotheses=camera_hypotheses(w,h,meta.get("exif",{}),horizontal_fov=horizontal_fov)
+    for camera,basis in hypotheses:
         fit=solve_photo_attitude(image,camera,refs,gate_px=5,shared_index=index,seed_catalog_limit=seed_limit)
         trials.append(dict(focal_px=camera.focal_px,basis=basis,status=fit["diagnostic"],
             withheld_matches=len(fit["withheld_matches"])))
@@ -87,9 +93,9 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         direction_tolerance_deg=tol,trials=trials,catalog=catalog.metadata,label_provenance=labels["provenance"] if labels else None,
         time_status="CALLER_WINDOW_UNVERIFIED",identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",seed_catalog_count=seed_limit,
-        full_reference_count=len(refs),astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
+        full_reference_count=len(refs),focal_diagnostic=focal_diagnostic,astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
     if len(passed)!=1:
-        report["status"]="AMBIGUOUS_SCALE_HYPOTHESES" if passed else "ALIGNMENT_UNRESOLVED"
+        report["status"]="AMBIGUOUS_SCALE_HYPOTHESES" if passed else focal_diagnostic["status"] if focal_diagnostic is not None and focal_diagnostic["status"]!="FOCAL_PROPOSAL_ONLY" else "ALIGNMENT_UNRESOLVED"
         return image,report
     camera,basis,fit=passed[0];rotation=np.asarray(fit["solution"]["rotation_camera_to_enu"])
     # The star field is fixed to the photo. At each hypothetical UTC rotate

@@ -142,3 +142,5 @@ Model creation guards, exclusive output and orientation-free GUI integration add
 Discovery tests cover rough time interval, candidate constellation, local satellite sampled predictions, selective overlay, local HYG/Western fixture import and GUI photo switching. New CI pending. No real accuracy claim.
 
 46601741838 completed success; target-search-smoke 142484415928 logged 3 discovery tests and DISCOVERY_GUI_SMOKE_PASS. New review regressions for point coincidence, star and moving-object conflicts, saturated/multiple sources, stale/no in-view samples. Pending CI.
+
+Added non-grid focal, unknown-FOV end-to-end, duplicate-pattern and hypothesis-budget regressions. Dedicated CI pending. Synthetic only.
