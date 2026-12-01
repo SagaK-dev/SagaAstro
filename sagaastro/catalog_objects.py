@@ -34,6 +34,38 @@ def rival_tle(line,norad="99999"):
     body=line[:2]+norad+line[7:68]
     return body+str(sum(int(c) if c.isdigit() else 1 if c=="-" else 0 for c in body)%10)
 
+def distinct_rival(site,epoch,reference):
+    """Artificial 15-degree plane change; fit direction at one fixed epoch.
+
+    Fixture construction uses orbit geometry only, not image solver outputs.
+    All subsequent test epochs are fixed before running discovery.
+    """
+    import numpy as np
+    from scipy.optimize import least_squares
+    orientation=Orientation(reference["azimuth_deg"],reference["altitude_deg"])
+    basis=np.asarray(orientation.basis())
+    line1=rival_tle(L1)
+    def lines(v):
+        raan,anomaly=v
+        body=L2[:8]+f"{66.6439:8.4f}"+L2[16:17]+f"{raan%360:8.4f}"+L2[25:43]+f"{anomaly%360:8.4f}"+L2[51:]
+        return line1,rival_tle(body)
+    def residual(v):
+        s,_=load_tle(*lines(v));row=satellite_direction(s,epoch,**site)
+        if row["status"]!="PREDICTED":raise ValueError("invalid synthetic rival direction")
+        q=basis@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"]))
+        return np.r_[q[:2],q[2]-1.]
+    # Explicit finite differences larger than the TLE quantization step.
+    def jac(v):
+        return np.column_stack([(residual(v+e)-residual(v-e))/.02 for e in (np.array([.01,0]),np.array([0,.01]))])
+    fit=least_squares(residual,[211.2001,85.6398],jac=jac,
+        bounds=([151.2001,25.6398],[271.2001,145.6398]),max_nfev=60,
+        ftol=1e-9,xtol=1e-9,gtol=1e-9)
+    error=float(np.linalg.norm(residual(fit.x)))
+    if error>0.0005:raise ValueError("synthetic rival crossing construction failed")
+    l1,l2=lines(fit.x)
+    return dict(name="Artificial distinct-plane rival",line1=l1,line2=l2,
+        source="Synthetic TLE with 15 degree inclination change; direction matched at fixed epoch; not a real satellite"),error
+
 def summarize(cases,policy):
     result={}
     for kind in KINDS:
@@ -87,7 +119,7 @@ def benchmark(source,output):
             segments=[dict(name=ORION_NAME,a="HIP "+str(a),b="HIP "+str(b)) for a,b in ORION]))
         labels=load_labels(labels_file,cat)
         cases=[];sequence_frames={};w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
-        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None,competing_tle=False):
+        def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None,competing_tle=False,extra_tles=()):
             basis=np.asarray(Orientation(az,alt,roll).basis());f=w/(2*tan(radians(fov)/2))
             def pixel(row):
                 x,y,z=basis@np.asarray(horizontal_to_enu(row["azimuth_deg"],row["altitude_deg"]))
@@ -138,6 +170,7 @@ def benchmark(source,output):
             if competing_tle:
                 sats.append(dict(name="Synthetic identical-orbit rival",line1=rival_tle(L1),line2=rival_tle(L2),
                     source="Artificial adversarial fixture, not a real satellite"))
+            sats.extend(extra_tles)
             start=t-timedelta(seconds=before);end=t+timedelta(seconds=after)
             started=perf_counter()
             image,r=discover_photo(image_path,cat,labels if pattern else None,**site,start_utc=start,end_utc=end,
@@ -151,10 +184,10 @@ def benchmark(source,output):
                 supplied_start=start.isoformat(),supplied_end=end.isoformat(),actual_fov_deg=fov,supplied_fov_deg=None if unknown_fov else fov,
                 actual_roll_deg=roll,exposure_s=exposure,truth=truth,status=r["status"],elapsed_host_s=elapsed,
                 scores=scores,overlay_changed=bool(np.any(overlay!=render_selection(image,r,[]))),
-                moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target or (competing_tle and x["kind"]=="SATELLITE")],
+                moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target or ((competing_tle or extra_tles) and x["kind"]=="SATELLITE")],
                 patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"],
                 long_window=r.get("satellite_long_window")))
-            if name.startswith(("sequence-","iss-long-")):sequence_frames[name]=r
+            if name.startswith(("sequence-","iss-long-","distinct-")):sequence_frames[name]=r
         key="BODY:"+planet["name"]
         run("planet-exact",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,301,target=key,path_dirs=[planet])
         run("planet-window",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,-14.,302,target=key,path_dirs=[planet],window=300,unknown_fov=True)
@@ -248,6 +281,31 @@ def benchmark(source,output):
             and rival_case["scores"]["including_sampled"]["by_kind"]["SATELLITE"]["identity_and_position"]["fp"]==0)
         long_tests.append(dict(case="iss-long-rival",passed=rival_pass,expected="TWO_AMBIGUOUS_IDENTICAL_ORBIT_IDS",
             statuses=rival_statuses,audit=rival_audit))
+        crossing=st+timedelta(seconds=40)
+        rival,crossing_error=distinct_rival(pacific,crossing,satellite_direction(sat,crossing,**pacific))
+        rival_sat,rival_sha=load_tle(rival["line1"],rival["line2"])
+        geometry=[]
+        for offset,roll,seed in ((20,-8,350),(40,11,351),(60,21,352)):
+            t=st+timedelta(seconds=offset);d=satellite_direction(sat,t,**pacific)
+            q=satellite_direction(rival_sat,t,**pacific)
+            angular=float(np.degrees(np.arccos(np.clip(np.dot(horizontal_to_enu(d["azimuth_deg"],d["altitude_deg"]),
+                horizontal_to_enu(q["azimuth_deg"],q["altitude_deg"])),-1,1))))
+            geometry.append(dict(offset_s=offset,angular_separation_deg=angular))
+            run(f"distinct-{offset}",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,roll,seed,
+                target=sk,path_dirs=[d],window=2,extra_tles=[rival])
+        distinct=[sequence_frames[f"distinct-{n}"] for n in (20,40,60)]
+        # With only the ambiguous crossing as evidence there is no anchor.
+        # Retain independent positive and wrong-cadence cases.
+        audit=correlate_satellite_sequence(distinct,dict(adjacent_gap_s=[[19,21],[19,21]]))
+        distinct_statuses=[{x["key"]:x["status"] for x in r["items"] if x["kind"]=="SATELLITE"} for r in distinct]
+        want="UNIQUE_ANCHORED_SAMPLED_COMPETITION_CANDIDATE"
+        passed=(audit["status"]==want and audit["candidate_keys"]==[sk] and
+            distinct_statuses[1][sk]==distinct_statuses[1]["SATELLITE:99999"]=="AMBIGUOUS_MOVING_ASSOCIATION")
+        sequence_tests.append(dict(case="distinct_plane_crossing",expected=want,passed=passed,audit=audit,
+            frame_statuses=distinct_statuses,geometry=geometry,rival_tle_sha256=rival_sha,rival_tle=rival,crossing_direction_residual=crossing_error))
+        wrong=correlate_satellite_sequence(distinct,dict(adjacent_gap_s=[[2,4],[2,4]]))
+        sequence_tests.append(dict(case="distinct_plane_wrong_cadence",expected="NO_COMPLETE_SAMPLED_SEQUENCE",
+            passed=wrong["status"]=="NO_COMPLETE_SAMPLED_SEQUENCE" and not wrong["candidate_keys"],audit=wrong))
         result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
             catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
             planet_fixture_selection=dict(dates=list(dates),hours_utc=[12,15,18,21],minimum_altitude_deg=15,maximum_sun_altitude_deg=-12,selected_planet=planet["name"],selected_utc=pt.isoformat(),selected_altitude_deg=planet["altitude_deg"]),

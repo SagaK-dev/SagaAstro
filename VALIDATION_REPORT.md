@@ -202,3 +202,5 @@ Sequence long-window policy tests include mixed short/long windows with multiple
 Expanded catalog_objects integration: 4h end-to-end and mixed 30min/2h/4h sequence, independent image solves, positive cadence, absent middle, incompatible cadence, reverse order, synthetic identical-orbit distinct-ID rival. Preserve deliberate ambiguity as a miss in aggregate rather than omit it. CI pending.
 
 Anchored competition: separate unselected hypothesis with full wide-gate sample list, validate against actual sampled pixels; identical TLE catalogs, no unrepresented rivals, require unique wide path ID plus tight path and independent per-photo anchor. Tests cover recovery, wide-only rival, no anchor, missing evidence, tampering and alignment diagnostic. CI pending.
+
+Distinct-plane crossing regression and wrong cadence added. The second TLE is synthetic; record its full TLE, SHA, direction fitting residual, angular separation at fixed epochs, each per-photo state and all sequence trial counts. No solver-driven scene selection or individual image status promotion. CI pending.

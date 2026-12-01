@@ -155,6 +155,10 @@ def correlate_satellite_sequence(reports,config):
         status=competition["status"];passed=competition["candidate_keys"]
     elif competition and competition["status"]=="COMPETING_WIDE_GATE_SEQUENCES":
         status=competition["status"];passed=[]
+    elif competition and passed:
+        # A legacy accepted-only path is not unique when unresolved
+        # competition evidence is present in the same photo series.
+        status="SEQUENCE_COMPETITION_UNRESOLVED";passed=[]
     return dict(base,status=status,candidate_keys=[] if unresolved_photos or alignment_unresolved else passed,trials=trials)
 
 
@@ -208,6 +212,11 @@ def _resolve_competition(reports,by_photo,gaps):
     if any(c!=catalogs[0] for c in catalogs[1:]):
         return dict(base,status="DIFFERENT_SATELLITE_CATALOGS")
     evidence=[{k:_wide_hypothesis(r,x) for k,x in s.items()} for r,s in zip(reports,by_photo)]
+    # An ambiguous satellite without a complete representable hypothesis
+    # is not disproved. This includes ambiguity at a different source.
+    for s,layer in zip(by_photo,evidence):
+        if any(x["status"]=="AMBIGUOUS_MOVING_ASSOCIATION" and layer[k] is None for k,x in s.items()):
+            return dict(base,status="UNREPRESENTED_COMPETING_HYPOTHESIS")
     # A rival that hit the same point but cannot be represented by the
     # restricted hypothesis policy is unresolved, not disproved.
     for s,layer in zip(by_photo,evidence):
