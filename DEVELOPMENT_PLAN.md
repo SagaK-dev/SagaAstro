@@ -116,3 +116,5 @@ Preflight CLI and predicted-object list reduce configuration errors; real catalo
 Experimental offline track candidate classification; strict PTS, censoring and abstention gates; next source-bound labeled track evaluation and GUI integration. No automatic rejection of evidence.
 
 Classification evaluation and history export added; next independently labeled real observations, false positives per reviewed hour and calibrated operating thresholds. No automatic rejection or confirmed identity.
+
+Evidence-linked review template and archive coverage added. Independent real human labels and real-camera exposure timing are still required before operational use.

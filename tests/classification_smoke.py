@@ -27,8 +27,18 @@ def main():
         assert r["track_count"]==1,r
         assert r["counts"]["METEOR_CANDIDATE"]==1,r
         assert r["tracks"][0]["evidence"]["pts_span_s"]==.4,r
+        track=r["tracks"][0]
+        assert track["observations_with_saved_png"]==5 and track["archive_coverage"]=="ALL_OBSERVATIONS",track
+        assert len(track["overlapping_event_ids"])==1,track
+        assert f"events/{track['overlapping_event_ids'][0]}/manifest.json" in r["input_sha256"]
         report=root/"classification.json";write_classification(s,report)
         assert json.loads(report.read_text())==r
+        from sagaastro.classification_review import create_template
+        blank=root/"blank.json";template=create_template(s,report,blank,dataset_id="fixture",label_source="reviewer")
+        assert template["reviewed_all_tracks"] is False and template["labels"]==[dict(track_id=track["track_id"],label=None)]
+        try:evaluate(s,report,blank)
+        except ValueError:pass
+        else:raise AssertionError("blank template accepted")
         labels=root/"labels.json";obj=dict(format_version=1,classification_sha256=hashlib.sha256(report.read_bytes()).hexdigest(),
             input_sha256=r["input_sha256"],dataset_id="generated-morphology-fixture",label_source="synthetic construction; not actual meteor",
             reviewed_all_tracks=True,labels=[dict(track_id=r["tracks"][0]["track_id"],label="METEOR_CANDIDATE")])

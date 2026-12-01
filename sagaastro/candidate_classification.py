@@ -65,13 +65,22 @@ def classify_track(observations,closure,*,pts_authorized=False,context_unresolve
 def classify_session(directory):
     from pathlib import Path
     from hashlib import sha256,file_digest
-    from .verify import verify_session,_json,_regular,strict_json,MAX_JSON
+    from .verify import verify_session,_json,_regular,strict_json,MAX_JSON,EVENT
     root=Path(directory)
     paths=[root/n for n in ("session.json","summary.json","analysis.jsonl")]
+    def manifest_paths():
+        event_root=root/"events"
+        if event_root.is_symlink() or not event_root.is_dir():raise ValueError("unsafe event root")
+        result=[]
+        for event in sorted(event_root.iterdir()):
+            if event.is_symlink() or not event.is_dir() or not EVENT.fullmatch(event.name):raise ValueError("invalid event directory")
+            result.append(event/"manifest.json")
+            if len(result)>1000:raise ValueError("manifest count limit")
+        return result
     def hashes():
         result={}
-        for p in paths:
-            with _regular(p).open("rb") as f:result[p.name]=file_digest(f,"sha256").hexdigest()
+        for p in paths+manifest_paths():
+            with _regular(p).open("rb") as f:result[p.relative_to(root).as_posix()]=file_digest(f,"sha256").hexdigest()
         return result
     before=hashes()
     if verify_session(root)["status"]!="CONSISTENT":raise ValueError("session consistency failed")
@@ -79,6 +88,14 @@ def classify_session(directory):
     pts_authorized=(session.get("recorded_input") or {}).get("decoder")=="pyav" and session.get("source_kind")=="recorded"
     cfg=session["profile_snapshot"]["config"]
     moving=cfg["optics"]["moving_mount"] is True or cfg["camera"]["tracking"] is True
+    # Overlap is indexed by saved analysis frame, not by asserted object identity.
+    by_frame={};saved_rows=0
+    for path in manifest_paths():
+        manifest=_json(path)
+        for frame in manifest["frames"]:
+            saved_rows+=1
+            if saved_rows>200000:raise ValueError("saved evidence index limit")
+            by_frame.setdefault(frame["frame"],set()).add(manifest["event_id"])
     active={};results={};total=0;digest=sha256()
     def close(c):
         tid=c["track_id"]
@@ -86,7 +103,11 @@ def classify_session(directory):
         a=active.pop(tid);obs=a["observations"]
         if c["observations"]!=len(obs) or c["start_frame"]!=obs[0]["index"] or c["last_frame"]!=obs[-1]["index"]:raise ValueError("track closure/count mismatch")
         r=classify_track(obs,c["closure"],pts_authorized=pts_authorized,context_unresolved=moving or a["unresolved"])
-        results[tid]=dict(track_id=tid,start_frame=c["start_frame"],last_frame=c["last_frame"],**r)
+        evidence_events=sorted({event for o in obs for event in by_frame.get(o["index"],())})
+        saved=sum(o["index"] in by_frame for o in obs)
+        results[tid]=dict(track_id=tid,start_frame=c["start_frame"],last_frame=c["last_frame"],
+            overlapping_event_ids=evidence_events,observations_with_saved_png=saved,
+            archive_coverage="ALL_OBSERVATIONS" if saved==len(obs) else "PARTIAL_OBSERVATIONS" if saved else "NO_SAVED_OBSERVATIONS",**r)
     with _regular(paths[2]).open("rb") as f:
         while True:
             raw=f.readline(MAX_JSON+1)

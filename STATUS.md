@@ -101,3 +101,5 @@ Fixed-prior live sky GUI configuration and all-processed-frame geometry/clock gu
 Previous dccef02 run 46429870067 completed 29 success, 1 cancelled (macOS Python 3.11 unit); not all green. Added untrained post-session candidate rules with abstention and bounded track traversal. CI pending.
 
 Added track-label agreement evaluation, conservative pending-gap context and history GUI classification export. Dedicated generated-video/PyAV/Tk smoke pending CI.
+
+b25d54f run 46593657875 completed 30/30, Ubuntu astronomy 266 discovered/264 passed/2 optional skips. Added archived-frame overlap/manifest binding and blank review template, latest CI pending.
