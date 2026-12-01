@@ -157,3 +157,5 @@ P0: constellation raster chord geometry evaluation added, preserving endpoint ca
 P0 object benchmark added to catalog-stress CI: seven real-coordinate synthetic scenes covering visible planet, rough time, absent object, ISS point and trail, Orion named edge geometry. Measurements pending. Shared ephemeris/orbit generator models and artificial photometry; real-photo validation remains NOT_ESTABLISHED.
 
 ISS point audit: original artifact independently rehashed; ambiguity occurred after successful projection and exposure eligibility. Added explicit source/star/moving conflict reasons and additional fixed offset point/negative scenes. New measurements pending; no gate relaxation.
+
+ISS point conflict traced to HIP 67494 at 3.289px vs satellite residual 0.040px. Added bounded tight exact-time/caller-FOV point geometry with final reprojection/hull checks and near-star-only negative, pending CI. No scientific acceptance.

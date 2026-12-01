@@ -189,39 +189,3 @@ def main():
         moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
 if __name__=="__main__":main()
 
-
-    def test_tight_exact_satellite_geometry_is_strictly_bounded(self):
-        from copy import deepcopy
-        # A satellite point near a catalog star outside the stellar gate.
-        sources=[S(x=10,y=10,saturated=False)]
-        stars={"HIP 1":S(x=13.3,y=10)}
-        satellite=dict(obj(row(10)),point_eligible=True,exposure_path_px=[[10,10]]*5)
-        precision=dict(training_count=6,withheld_count=3,max_reprojection_px=.1,used_source_indices=[],
-            hulls=[[[1,0,-20],[-1,0,0],[0,1,-20],[0,-1,0]]]*2)
-        def solve(s=sources,st=stars,o=satellite,p=precision,scope="EXACT_CALLER_TIME",extra=None):
-            return associate_moving([],dict(a=o,**(extra or {})),s,st,sample_scope=scope,precision=p)[0]
-        r=solve()
-        self.assertEqual(r["status"],"GEOMETRIC_POINT_CANDIDATE")
-        self.assertEqual(r["association"]["basis"],"TIGHT_EXACT_SATELLITE_POINT_GEOMETRY")
-        for kwargs in (dict(p=None),dict(scope="UNKNOWN_TIME_WINDOW"),
-            dict(st={"HIP 1":S(x=12.9,y=10)}),dict(s=[S(x=13.3,y=10,saturated=False)]),
-            dict(o=dict(satellite,exposure_path_px=None)),
-            dict(o=dict(satellite,exposure_path_px=[[10,10]]*4+[[11,10]])),
-            dict(p=dict(precision,used_source_indices=[0])),
-            dict(p=dict(precision,hulls=[[[1,0,-10]]]*2)),
-            dict(extra={"b":obj(row(10))}),
-            dict(s=sources+[S(x=12,y=10,saturated=False)])):
-            with self.subTest(kwargs=kwargs):
-                self.assertEqual(solve(**kwargs)["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
-
-    def test_precision_evidence_final_projection_and_hulls(self):
-        from sagaastro.discovery_motion import local_precision_evidence
-        from importlib.util import find_spec
-        if not all(find_spec(x) for x in ("numpy","scipy")):self.skipTest("geometry dependencies absent")
-        pts=[(0,0),(20,0),(20,20),(0,20),(5,5),(15,15),(1,1),(19,1),(10,19)]
-        sources=[S(x=x,y=y) for x,y in pts];stars={str(i):S(x=x,y=y) for i,(x,y) in enumerate(pts)}
-        matches=[dict(source_index=i,catalog_id=str(i)) for i in range(len(pts))]
-        r=local_precision_evidence(sources,stars,matches[:6],matches[6:])
-        self.assertIsNotNone(r);self.assertEqual(r["max_reprojection_px"],0.)
-        sources[-1].x+=.6
-        self.assertIsNone(local_precision_evidence(sources,stars,matches[:6],matches[6:]))
