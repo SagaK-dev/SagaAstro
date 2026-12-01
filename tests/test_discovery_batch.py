@@ -95,3 +95,58 @@ class SeriesPolicyTests(unittest.TestCase):
             self.run_series([self.report("a"),missing],{(1,60.):self.report("changed")})
         with self.assertRaisesRegex(ValueError,"duplicate"):
             self.run_series([self.report("a"),self.report("a")],{})
+
+
+@unittest.skipUnless(all(find_spec(x) for x in ("astropy","sgp4","numpy","cv2","PIL","scipy")),"discovery dependencies absent")
+class SeriesIntegrationTests(unittest.TestCase):
+    def test_real_solver_recovers_after_injected_focal_proposal_failure(self):
+        """Controlled fault injection, not a naturally missed or independent image."""
+        import numpy as np,hashlib
+        from PIL import Image
+        from unittest.mock import patch
+        from sagaastro.astronomy import horizontal_to_icrs
+        from sagaastro.optics import Orientation,enu_to_horizontal,horizontal_to_enu
+        from sagaastro.distortion import DistortedCamera
+        from sagaastro.catalog import load_catalog,predict
+        from sagaastro.discovery_series import discover_series
+        utc="2019-12-10T12:00:00Z";site=dict(latitude_deg=35.,longitude_deg=138.,height_m=0.)
+        w,h=640,480;focal=600.;fov=math.degrees(2*math.atan(w/(2*focal)))
+        camera=DistortedCamera(focal,(w-1)/2,(h-1)/2)
+        ori=Orientation(140,60,0)
+        points=[(83,69),(190,83),(306,62),(453,88),(553,123),(89,187),
+                (218,173),(379,147),(511,219),(124,303),(242,262),(350,327),
+                (477,339),(563,389),(188,398),(326,407)]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);rows=["id,ra_deg,dec_deg,magnitude"]
+            for i,(x,y) in enumerate(points):
+                a=enu_to_horizontal(ori.camera_to_enu(camera.pixel_to_ray(x,y)))
+                r=horizontal_to_icrs(a["azimuth_deg"],a["altitude_deg"],utc,**site)
+                rows.append(f'{i},{r["ra_deg"]},{r["dec_deg"]},{2+i*.01}')
+            data=("\n".join(rows)+"\n").encode();digest=hashlib.sha256(data).hexdigest()
+            (root/"stars.csv").write_bytes(data)
+            (root/"manifest.json").write_text(json.dumps(dict(name="series synthetic fixture",version="1",
+                source_url="fixture",license="fixture",frame="ICRS",epoch="J2000.0",sha256=digest)))
+            cat=load_catalog(root/"stars.csv",root/"manifest.json")
+            refs=predict(cat,utc,**site)["stars"];yy,xx=np.indices((h,w))
+            truth={}
+            for frame,roll in enumerate((0,8)):
+                pose=Orientation(140,60,roll);img=np.full((h,w),5.+frame)
+                for ref in refs:
+                    x,y=camera.ray_to_pixel(pose.enu_to_camera(horizontal_to_enu(ref["azimuth_deg"],ref["altitude_deg"])))
+                    self.assertTrue(5<x<w-5 and 5<y<h-5)
+                    if frame:truth["STAR:"+ref["id"]]=(x,y)
+                    img+=(205-int(ref["id"])*5)*np.exp(-((xx-x)**2+(yy-y)**2)/4)
+                Image.fromarray(np.clip(np.rint(img),0,250).astype(np.uint8)).save(root/f"frame{frame}.png")
+            options=dict(start_utc=utc,end_utc=utc)
+            with patch("sagaastro.focal_search.proposal_camera",return_value=(None,dict(status="NO_FOCAL_CONSENSUS"))):
+                result=discover_series([(root/"frame0.png",dict(options,horizontal_fov=fov)),
+                    (root/"frame1.png",dict(options,horizontal_fov=None))],cat,None,**site)
+            donor,target=[r for _,r in result]
+            self.assertEqual(donor["status"],"CANDIDATE_LIST_AVAILABLE",donor)
+            self.assertEqual(target["status"],"CANDIDATE_LIST_AVAILABLE",target)
+            self.assertEqual(target["series_recovery"]["status"],"UNIQUE_SUPPORTED_SCALE")
+            self.assertEqual(target["series_recovery"]["initial_status"],"NO_FOCAL_CONSENSUS")
+            found={x["key"]:x["detected_points"][0] for x in target["items"] if x["kind"]=="STAR" and x["status"]=="GEOMETRIC_POINT_CANDIDATE"}
+            self.assertGreaterEqual(len(found),12)
+            self.assertTrue(set(found)<=set(truth))
+            self.assertTrue(all(math.dist(x,truth[k])<2 for k,x in found.items()))

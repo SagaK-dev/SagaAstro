@@ -62,12 +62,14 @@ def discover_series(photos,catalog,labels,**common):
     """
     photos=list(photos)
     if not 1<=len(photos)<=8:raise ValueError("1–8 photos required")
-    first=[discover_photo(path,catalog,labels,**common,**opts) for path,opts in photos]
+    # Merge options once, consistently for both passes (per-photo wins).
+    photos=[(path,dict(common,**opts)) for path,opts in photos]
+    first=[discover_photo(path,catalog,labels,**opts) for path,opts in photos]
     if len({r["source_sha256"] for _,r in first})!=len(first):
         raise ValueError("duplicate photo bytes")
     results=[]
     for (path,opts),(image,original) in zip(photos,first):
-        if opts.get("horizontal_fov",common.get("horizontal_fov")) is not None or original["status"] not in RETRYABLE:
+        if opts.get("horizontal_fov") is not None or original["status"] not in RETRYABLE:
             results.append((image,original));continue
         candidates=_candidates(first,original)
         audit=dict(method="CROSS_PHOTO_SCALE_PROPOSAL_V1",initial_status=original["status"],
@@ -80,7 +82,7 @@ def discover_series(photos,catalog,labels,**common):
         passing=[];unresolved=False
         for fov,donors in candidates:
             # Copy only scalar FOV, never the donor rotation, time or catalog matches.
-            kwargs=dict(common,**opts);kwargs["horizontal_fov"]=fov
+            kwargs=dict(opts,horizontal_fov=fov)
             candidate_image,report=discover_photo(path,catalog,labels,**kwargs)
             if report["source_sha256"]!=original["source_sha256"]:
                 raise ValueError("photo changed between discovery passes")
