@@ -125,3 +125,5 @@ Dashboard fixed-prior sky prediction: `--progress --dashboard --sky-config sky.j
 Use `python -m sagaastro.live_sky_check sky.json --db profiles.sqlite3 --profile PROFILE_ID` for hypothetical recorded PTS-zero preflight; add `--camera --utc <explicit UTC>` for hypothetical live preflight. Dashboard Predicted objects lists names and source pixels (not observed identity).
 
 Experimental post-session candidate morphology: `python -m sagaastro.candidate_classification SESSION OUTPUT.json` (see CLASSIFICATION.md). No physical identity or validated accuracy; source timing restrictions apply.
+
+Classification review: use history Classify tracks or CLI; `sagaastro.classification_evaluation` measures agreement on explicitly complete caller-reviewed existing tracks, not detection recall. See CLASSIFICATION.md.

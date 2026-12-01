@@ -114,3 +114,5 @@ Desktop sky config and all-processed-frame suppression guards added; next actual
 Preflight CLI and predicted-object list reduce configuration errors; real catalog rights, physical camera geometry/clock validation, classification and long-duration hardware acceptance remain open.
 
 Experimental offline track candidate classification; strict PTS, censoring and abstention gates; next source-bound labeled track evaluation and GUI integration. No automatic rejection of evidence.
+
+Classification evaluation and history export added; next independently labeled real observations, false positives per reviewed hour and calibrated operating thresholds. No automatic rejection or confirmed identity.

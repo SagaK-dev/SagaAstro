@@ -25,6 +25,7 @@ class HistoryWindow(tk.Toplevel):
         self.refresh_button=ttk.Button(tools,text="Refresh",command=self.refresh);self.refresh_button.pack(side="left")
         self.verify_button=ttk.Button(tools,text="Verify selected",command=self.verify_selected);self.verify_button.pack(side="left",padx=8)
         self.export_button=ttk.Button(tools,text="Export recorded CSV",command=self.export_selected);self.export_button.pack(side="left",padx=4)
+        self.classify_button=ttk.Button(tools,text="Classify tracks",command=self.classify_selected);self.classify_button.pack(side="left",padx=4)
         ttk.Label(tools,textvariable=self.status).pack(side="left",padx=8)
         self.details=tk.Text(self,height=9,wrap="word")
         self.details.pack(fill="both",padx=12,pady=8)
@@ -32,7 +33,7 @@ class HistoryWindow(tk.Toplevel):
     def _start(self,kind,func):
         if self.pending:return
         self.pending=True
-        self.refresh_button.config(state="disabled");self.verify_button.config(state="disabled");self.export_button.config(state="disabled")
+        self.refresh_button.config(state="disabled");self.verify_button.config(state="disabled");self.export_button.config(state="disabled");self.classify_button.config(state="disabled")
         self.status.set("Reading local data…")
         def work():
             try:self.results.put((kind,func(),None))
@@ -44,7 +45,7 @@ class HistoryWindow(tk.Toplevel):
         except Empty:
             self.after(50,self._poll);return
         self.pending=False
-        self.refresh_button.config(state="normal");self.verify_button.config(state="normal");self.export_button.config(state="normal")
+        self.refresh_button.config(state="normal");self.verify_button.config(state="normal");self.export_button.config(state="normal");self.classify_button.config(state="normal")
         if error:
             self.status.set("Read failed")
             self.details.delete("1.0","end");self.details.insert("end",error);return
@@ -55,6 +56,13 @@ class HistoryWindow(tk.Toplevel):
                 self.table.insert("","end",iid=str(i),text=row["name"],
                     values=(row["completion"],row.get("processed_frames"),row.get("events")))
             self.status.set(f"{len(self.rows)} sessions"+(" (scan limited)" if result["truncated"] else ""))
+        elif kind=="classify":
+            self.details.delete("1.0","end")
+            self.details.insert("end","Provisional morphology candidates only; not confirmed objects.\n")
+            self.details.insert("end",str(result["counts"])+"\n")
+            for row in result["tracks"][:100]:
+                self.details.insert("end",f"T{row['track_id']} | {row['candidate']} | frames {row['start_frame']}–{row['last_frame']} | {row['abstention_reasons']}\n")
+            self.status.set(f"Exported {result['track_count']} tracks; showing first 100")
         elif kind=="export":
             self.status.set(f"Exported {len(result['events'])} candidate events (not confirmed meteors)")
         else:
@@ -65,6 +73,15 @@ class HistoryWindow(tk.Toplevel):
             for e in report["events"]:
                 self.details.insert("end",f"{e['event_id']} | frame {e['trigger_frame']} | source frame {e['trigger_source_frame']} | media ms {e['trigger_media_position_ms']} | {e['frames']} images | {e['termination']}\n")
             self.status.set("Verification finished; not scientific authentication")
+    def classify_selected(self):
+        if self.pending:return
+        selected=self.table.selection()
+        if not selected:return
+        name=self.rows[int(selected[0])]["name"]
+        output=filedialog.asksaveasfilename(parent=self,defaultextension=".json",filetypes=[("JSON","*.json")])
+        if not output:return
+        from .candidate_classification import write_classification
+        self._start("classify",lambda:write_classification(self.directory/name,output))
     def export_selected(self):
         selected=self.table.selection()
         if not selected:return

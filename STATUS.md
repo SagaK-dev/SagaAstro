@@ -99,3 +99,5 @@ Fixed-prior live sky GUI configuration and all-processed-frame geometry/clock gu
 936ca3e run 46429162900 Ubuntu astronomy 259 discovered/257 passed/2 optional skips; 95ad7ec run 46429463839 Ubuntu astronomy 261 discovered/259 passed/2 skips; live-sky-smoke passed. Added preflight tool and predicted object table, newest CI pending.
 
 Previous dccef02 run 46429870067 completed 29 success, 1 cancelled (macOS Python 3.11 unit); not all green. Added untrained post-session candidate rules with abstention and bounded track traversal. CI pending.
+
+Added track-label agreement evaluation, conservative pending-gap context and history GUI classification export. Dedicated generated-video/PyAV/Tk smoke pending CI.

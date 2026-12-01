@@ -97,6 +97,10 @@ def classify_session(directory):
                 for c in row["tracks"]:close(c)
                 continue
             tracking=row["tracking"]
+            # Global-change or discontinuity during a pending gap is not
+            # evidence that the feature disappeared normally.
+            if row["discontinuity"] or row["detection"]["status"] in ("WARMUP","GLOBAL_CHANGE_UNRESOLVED") or tracking["ambiguous"]:
+                for a in active.values():a["unresolved"]=True
             # Closure happens before new/link assignments in the tracker.
             for c in tracking["finished"]:close(c)
             seen=set()
@@ -112,6 +116,7 @@ def classify_session(directory):
                     if len(active)+len(results)>=2000:raise ValueError("track limit exceeded")
                     active[tid]=dict(observations=[],context=(row["generation"],row["image_shape"]),unresolved=assignment["status"]!="NEW")
                 a=active[tid];b=blobs[i];h,w=row["image_shape"][:2]
+                if a["observations"] and assignment["status"]!="LINKED_HEURISTIC":raise ValueError("invalid continuing assignment")
                 if not 0<=b["x"]<w or not 0<=b["y"]<h:raise ValueError("component outside raster")
                 if a["context"]!=(row["generation"],row["image_shape"]) or assignment["status"]=="NEW_AFTER_AMBIGUITY" or row["discontinuity"]:a["unresolved"]=True
                 total+=1
@@ -125,6 +130,12 @@ def classify_session(directory):
         track_count=len(rows),observation_count=total,source_bytes_rechecked=False,
         archive_consistency="CONSISTENT",independent_evaluation="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED")
 
+def write_classification(session,output):
+    from pathlib import Path
+    from .events import write_json
+    if Path(output).resolve().is_relative_to(Path(session).resolve()):raise ValueError("write classification outside session")
+    r=classify_session(session);write_json(output,r);return r
+
 def main():
     import argparse,json
     from pathlib import Path
@@ -134,12 +145,11 @@ def main():
     p.add_argument("--verify",action="store_true")
     a=p.parse_args()
     try:
-        r=classify_session(a.session)
         if a.verify:
+            r=classify_session(a.session)
             from .verify import _json
             ok=_json(a.output)==r
             print("CONSISTENT" if ok else "INCONSISTENT");return 0 if ok else 2
-        if a.output.resolve().is_relative_to(a.session.resolve()):raise ValueError("write classification outside session")
-        write_json(a.output,r);print(json.dumps(r["counts"]));return 0
+        r=write_classification(a.session,a.output);print(json.dumps(r["counts"]));return 0
     except (OSError,ValueError,TypeError,KeyError,AttributeError) as e:p.exit(1,f"Classification failed: {e}\n")
 if __name__=="__main__":raise SystemExit(main())
