@@ -19,6 +19,18 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(sat["candidate_photos"],[1,2],sat)
             self.assertEqual([x["status"] for x in sat["photo_status"]],["GEOMETRIC_POINT_CANDIDATE","GEOMETRIC_LINE_CANDIDATE"])
             self.assertEqual(verify_batch(cfg,out)["status"],"CONSISTENT")
+            # Existing exact point+trail fixture cannot establish a point-only
+            # sequence; the optional report is covered by full reproduction.
+            obj["satellite_sequence"]=dict(adjacent_gap_s=[[9,11]])
+            cfg.write_text(json.dumps(obj));seq=p/"sequence"
+            sr=run_batch(cfg,seq)
+            self.assertEqual(sr["satellite_sequence"]["status"],"NO_COMPLETE_SAMPLED_SEQUENCE")
+            self.assertEqual(verify_batch(cfg,seq)["status"],"CONSISTENT")
+            altered=json.loads((seq/"search-report.json").read_text())
+            altered["satellite_sequence"]["status"]="UNIQUE_SAMPLED_SEQUENCE_CANDIDATE"
+            (seq/"search-report.json").write_text(json.dumps(altered))
+            self.assertEqual(verify_batch(cfg,seq)["status"],"INCONSISTENT")
+            obj.pop("satellite_sequence");cfg.write_text(json.dumps(obj))
             (out/"photo-001.png").write_bytes(b"changed")
             self.assertEqual(verify_batch(cfg,out)["status"],"INCONSISTENT")
             obj["photos"][1]["file"]=obj["photos"][0]["file"];cfg.write_text(json.dumps(obj))

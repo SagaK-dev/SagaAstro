@@ -81,7 +81,7 @@ def benchmark(source,output):
             source="Explicit illustrative Orion chords; HYG v4.1 HIP identities",license="Fixture definition",names={},
             segments=[dict(name=ORION_NAME,a="HIP "+str(a),b="HIP "+str(b)) for a,b in ORION]))
         labels=load_labels(labels_file,cat)
-        cases=[];w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
+        cases=[];sequence_frames={};w,h=640,480;cx,cy=(w-1)/2,(h-1)/2
         def run(name,site,t,az,alt,fov,roll,seed,*,target=None,path_dirs=None,exposure=None,window=0,with_object=True,pattern=False,unknown_fov=False,near_star_only=None):
             basis=np.asarray(Orientation(az,alt,roll).basis());f=w/(2*tan(radians(fov)/2))
             def pixel(row):
@@ -144,6 +144,7 @@ def benchmark(source,output):
                 scores=scores,overlay_changed=bool(np.any(overlay!=render_selection(image,r,[]))),
                 moving=[x for x in r.get("moving_diagnostics",[]) if x["key"]==target],
                 patterns=[x for x in r["items"] if x["kind"]=="CONSTELLATION"]))
+            if name.startswith("sequence-"):sequence_frames[name]=r
         key="BODY:"+planet["name"]
         run("planet-exact",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,12.,301,target=key,path_dirs=[planet])
         run("planet-window",japan,pt,planet["azimuth_deg"],planet["altitude_deg"],55.,-14.,302,target=key,path_dirs=[planet],window=300,unknown_fov=True)
@@ -167,12 +168,34 @@ def benchmark(source,output):
                 run("iss-absent-offset-40s",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,311,
                     target=sk,path_dirs=[d],exposure=.01,with_object=False)
         run("orion",japan,ot,center["azimuth_deg"],center["altitude_deg"],45.,-9.,307,pattern=True)
+        # Use true midpoint +/-2 s, not exact time or copied camera orientation.
+        # Fixed offsets are retained regardless of outcome.
+        for offset,roll,seed in ((20,-8,320),(40,11,321),(60,21,322)):
+            t=st+timedelta(seconds=offset);d=satellite_direction(sat,t,**pacific)
+            run(f"sequence-{offset}",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,roll,seed,
+                target=sk,path_dirs=[d],window=2)
+            if offset==40:
+                run("sequence-absent-40",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,roll,323,
+                    target=sk,path_dirs=[d],window=2,with_object=False)
+        from .satellite_sequence import correlate_satellite_sequence
+        good=[sequence_frames[f"sequence-{n}"] for n in (20,40,60)]
+        bad=[good[0],sequence_frames["sequence-absent-40"],good[2]]
+        sequence_tests=[]
+        for name,reports,gaps,want in (
+            ("rough_time_three_photos",good,[[19,21],[19,21]],"UNIQUE_SAMPLED_SEQUENCE_CANDIDATE"),
+            ("absent_middle",bad,[[19,21],[19,21]],"NO_COMPLETE_SAMPLED_SEQUENCE"),
+            ("incompatible_cadence",good,[[2,4],[2,4]],"NO_COMPLETE_SAMPLED_SEQUENCE"),
+            ("reversed_order",list(reversed(good)),[[19,21],[19,21]],"NO_COMPLETE_SAMPLED_SEQUENCE")):
+            audit=correlate_satellite_sequence(reports,dict(adjacent_gap_s=gaps))
+            passed=audit["status"]==want and (want!="UNIQUE_SAMPLED_SEQUENCE_CANDIDATE" or audit["candidate_keys"]==[sk])
+            sequence_tests.append(dict(case=name,expected=want,passed=passed,audit=audit))
         result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
             catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
             planet_fixture_selection=dict(dates=list(dates),hours_utc=[12,15,18,21],minimum_altitude_deg=15,maximum_sun_altitude_deg=-12,selected_planet=planet["name"],selected_utc=pt.isoformat(),selected_altitude_deg=planet["altitude_deg"]),
             tle_sha256=tle_sha,tle_source="Astropy satellite-coordinate documentation example",
             software={k:version(k) for k in ("astropy","astropy-iers-data","sgp4","numpy","scipy","opencv-python","Pillow")},
             cases=cases,aggregates={p:summarize(cases,p) for p in ("strict","including_sampled")},
+            sequence_tests=sequence_tests,sequence_regression="PASS" if all(s["passed"] for s in sequence_tests) else "FAIL",
             truth_independence="SHARED_EPHEMERIS_AND_ORBIT_MODELS_NOT_INDEPENDENT",scientific_validity="NOT_ESTABLISHED",
             acceptance="MEASUREMENT_ONLY",position_scope="ORIGINAL_RASTER_PIXELS")
         write_json(output,result)
@@ -182,10 +205,11 @@ def main():
     import argparse,json
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("hyg",type=Path);p.add_argument("output",type=Path)
     a=p.parse_args();r=benchmark(a.hyg,a.output)
-    print(json.dumps(dict(aggregates=r["aggregates"],cases=[dict(case=c["case"],status=c["status"],
+    print(json.dumps(dict(aggregates=r["aggregates"],sequence_regression=r["sequence_regression"],sequence_tests=r["sequence_tests"],cases=[dict(case=c["case"],status=c["status"],
         strict={k:v["identity_and_position"] for k,v in c["scores"]["strict"]["by_kind"].items()},
         sampled={k:v["identity_and_position"] for k,v in c["scores"]["including_sampled"]["by_kind"].items()},
         edges=c["scores"]["strict"]["reviewed_pattern_edges"],
         moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
-if __name__=="__main__":main()
+    return 0 if r["sequence_regression"]=="PASS" else 1
+if __name__=="__main__":raise SystemExit(main())
 
