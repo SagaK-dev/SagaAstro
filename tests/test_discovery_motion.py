@@ -25,3 +25,17 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(r[1]["status"],"NO_IN_VIEW_SAMPLE_NOT_NONDETECTION")
         s[0].saturated=s[1].saturated=True
         self.assertEqual(associate_moving([],{"a":obj(row(10))},s,{},sample_scope="EXACT_CALLER_TIME")[0]["status"],"SAMPLED_PREDICTION_ONLY")
+
+    def test_trail_conflict_and_full_endpoint_gate(self):
+        from sagaastro.discovery_motion import associate_trails
+        def satellite(key):
+            return dict(key=key,kind="SATELLITE",point_eligible=False,exposure_path_px=[[0,10],[5,10],[10,10],[15,10],[20,10]],status="EXPOSURE_PATH_UNRESOLVED")
+        e=dict(status="LINEAR_FEATURE_CANDIDATES",truncated=False,candidates=[dict(edge_touching=False,axis_endpoints_xy=[[20,10],[0,10]])])
+        a=satellite("a");associate_trails([a],e)
+        self.assertEqual(a["status"],"GEOMETRIC_LINE_CANDIDATE")
+        a,b=satellite("a"),satellite("b");associate_trails([a,b],e)
+        self.assertEqual(a["status"],"AMBIGUOUS_LINE_ASSOCIATION")
+        self.assertEqual(b["status"],"AMBIGUOUS_LINE_ASSOCIATION")
+        e["candidates"][0]["edge_touching"]=True
+        a=satellite("a");associate_trails([a],e)
+        self.assertEqual(a["status"],"NO_UNIQUE_LINE_CANDIDATE_NOT_NONDETECTION")

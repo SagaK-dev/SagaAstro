@@ -32,6 +32,7 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
         pts=[s["pixel_xy"] for s in obj["samples"] if s["pixel_xy"] is not None]
         hits=forward[key];status="SAMPLED_PREDICTION_ONLY";detected=[];match=None
         if not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
+        elif not obj.get("point_eligible",True):status="EXPOSURE_PATH_UNRESOLVED"
         elif hits:
             if len(hits)!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
             else:
@@ -48,3 +49,26 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
         result.append(dict(key=key,**obj,status=status,points=pts,segments=[],detected_points=detected,
                            association=match,identity="NOT_ESTABLISHED",time_solution="NOT_ESTABLISHED"))
     return result
+
+def associate_trails(items,extraction,*,gate=5.):
+    """Full sampled exposure chord only; unordered observed endpoints.
+    Does not bridge missing predictions or classify an unknown feature.
+    """
+    from .target_search import chord_error,line_matches,distance
+    if extraction["status"]!="LINEAR_FEATURE_CANDIDATES" or extraction["truncated"]:return
+    lines=extraction["candidates"];by_object={};back={}
+    for obj in items:
+        if obj["kind"]!="SATELLITE" or obj.get("point_eligible",True):continue
+        path=obj.get("exposure_path_px")
+        if path is None or distance(path[0],path[-1])<15 or max(chord_error(path[0],path[-1],p) for p in path)>gate/2:continue
+        hits=line_matches(path,lines,gate);by_object[obj["key"]]=hits
+        for i in hits:back.setdefault(i,set()).add(obj["key"])
+    for obj in items:
+        if obj["key"] not in by_object:continue
+        hits=by_object[obj["key"]]
+        if not hits:obj["status"]="NO_UNIQUE_LINE_CANDIDATE_NOT_NONDETECTION";continue
+        if len(hits)!=1 or len(back[hits[0]])!=1:
+            obj["status"]="AMBIGUOUS_LINE_ASSOCIATION";continue
+        i=hits[0]
+        obj.update(status="GEOMETRIC_LINE_CANDIDATE",association=dict(line_index=i,feature=lines[i]),
+            detected_segments=[lines[i]["axis_endpoints_xy"]],segments=[[a,b] for a,b in zip(obj["exposure_path_px"],obj["exposure_path_px"][1:])])

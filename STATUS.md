@@ -123,3 +123,5 @@ Added multi-photo discovery GUI, local reference importer and dedicated syntheti
 67df979 run 46601741838 completed success, discovery GUI and 3 discovery tests passed. P0 algorithm review: shared seed index, explicit motion candidate conflict graph and negative sample diagnostics added. Latest CI pending.
 
 P0 continuous pinhole focal proposal from angular pair quadratic, seed-only refinement and withheld validation added; no UI additions. Dedicated tests pending.
+
+05edb3c run 46602615637 completed success. ffad9ca run 46602910126 dedicated 142488365489 passed 6 target + 3 attitude + 1 model + 4 discovery + 2 focal + 3 motion tests and GUI smokes; Ubuntu 287 discovered/276 passed/11 optional skips. Short-window satellite sampling and exact exposure trail association added, new CI pending.

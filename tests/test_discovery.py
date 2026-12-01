@@ -62,3 +62,27 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(r["status"],"CANDIDATE_LIST_AVAILABLE",r)
             self.assertLess(abs(r["model"]["camera"]["focal_px"]-200),2)
             self.assertEqual(r["model"]["basis"],"CONTINUOUS_PINHOLE_FOCAL_PROPOSAL")
+
+    def test_satellite_short_window_and_explicit_trail(self):
+        from sagaastro.discovery import discover_photo,satellite_sample_times
+        from sagaastro.catalog import load_catalog
+        from sagaastro.astronomy import _utc
+        from datetime import timedelta
+        from test_target_search import fixture,L1,L2
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);config,_=fixture(p,"SATELLITE");cfg=json.loads(config.read_text())
+            cat=load_catalog(p/"stars.csv",p/"manifest.json");utc=_utc(cfg["photos"][1]["utc_mid"])
+            times,scope=satellite_sample_times(utc,utc+timedelta(seconds=120),16)
+            self.assertEqual(len(times),32);self.assertEqual(times[0],utc);self.assertEqual(times[-1],utc+timedelta(seconds=120))
+            self.assertEqual(scope,"BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS")
+            self.assertEqual(satellite_sample_times(utc,utc+timedelta(days=1),1)[1],"COARSE_NOT_PASS_SEARCH")
+            sat=[dict(name="ISS fixture",line1=L1,line2=L2,source="fixture")]
+            fov=math.degrees(2*math.atan(300/400))
+            _,r=discover_photo(p/"input-1.png",cat,None,**cfg["site"],start_utc=utc,end_utc=utc,horizontal_fov=fov,satellites=sat,exposure_s=15)
+            item=next(x for x in r["items"] if x["kind"]=="SATELLITE")
+            self.assertEqual(item["status"],"GEOMETRIC_LINE_CANDIDATE",item)
+            self.assertEqual(len(item["detected_segments"]),1)
+            _,r=discover_photo(p/"input-0.png",cat,None,**cfg["site"],start_utc=utc-timedelta(seconds=10),end_utc=utc,horizontal_fov=fov,satellites=sat)
+            self.assertEqual(len(r["satellite_sample_utc"]),11)
+            self.assertEqual(r["satellite_max_sample_gap_s"],1.)
+            self.assertEqual(len(next(x for x in r["items"] if x["kind"]=="SATELLITE")["samples"]),11)

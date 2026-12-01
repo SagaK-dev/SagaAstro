@@ -144,3 +144,5 @@ Discovery tests cover rough time interval, candidate constellation, local satell
 46601741838 completed success; target-search-smoke 142484415928 logged 3 discovery tests and DISCOVERY_GUI_SMOKE_PASS. New review regressions for point coincidence, star and moving-object conflicts, saturated/multiple sources, stale/no in-view samples. Pending CI.
 
 Added non-grid focal, unknown-FOV end-to-end, duplicate-pattern and hypothesis-budget regressions. Dedicated CI pending. Synthetic only.
+
+46602910126 dedicated 142488365489 PASS including non-grid focal and unknown-FOV photo, ambiguity/budget and moving conflict tests. Ubuntu 142488365250 287 discovered/276 passed/11 skips. New short-window sample budget and exact exposure full-line synthetic regression pending. Actual photo precision and broad satellite pass coverage not established.

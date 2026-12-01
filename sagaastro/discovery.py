@@ -5,7 +5,7 @@ Time-window samples are not a continuous visibility search.
 """
 from pathlib import Path
 from datetime import timedelta
-from math import tan,radians,hypot,isfinite,atan2,degrees
+from math import tan,radians,hypot,isfinite,atan2,degrees,ceil
 from hashlib import sha256
 from dataclasses import asdict
 from types import SimpleNamespace
@@ -44,11 +44,21 @@ def _time_samples(start,end):
     n=1 if duration==0 else 5 if duration<=3600 else 9
     return [start+(end-start)*i/(n-1) for i in range(n)] if n>1 else [start]
 
+def satellite_sample_times(start,end,count):
+    if type(count) is not int or not 1<=count<=16:raise ValueError('invalid satellite count')
+    coarse=_time_samples(start,end);duration=(end-start).total_seconds()
+    if duration==0:return coarse,'EXACT_CALLER_TIME'
+    if duration>120:return coarse,'COARSE_NOT_PASS_SEARCH'
+    n=min(512//count,ceil(duration)+1)
+    return [start+(end-start)*i/(n-1) for i in range(n)],'BOUNDED_SHORT_WINDOW_SAMPLES_NOT_CONTINUOUS'
+
 def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,start_utc,end_utc,
-                   azimuth_deg=None,azimuth_tolerance_deg=45,horizontal_fov=None,satellites=(),allow_prediction=False):
+                   azimuth_deg=None,azimuth_tolerance_deg=45,horizontal_fov=None,satellites=(),allow_prediction=False,exposure_s=None):
     import numpy as np
     coords=(number(latitude_deg,-90,90),number(longitude_deg,-180,180),number(height_m,-12000,100000))
     start,end=_utc(start_utc),_utc(end_utc);samples=_time_samples(start,end);middle=start+(end-start)/2
+    exposure=number(exposure_s,.000001,30) if exposure_s is not None else None
+    if exposure is not None and start!=end:raise ValueError('explicit exposure matching requires an exact caller midpoint')
     if azimuth_deg is not None:azimuth_deg=number(azimuth_deg,0,360)%360
     tol=number(azimuth_tolerance_deg,5,180)
     if type(allow_prediction) is not bool:raise ValueError("invalid EOP policy")
@@ -62,6 +72,7 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         sat,digest=load_tle(row["line1"],row["line2"])
         sat_records.append((sat,digest,row))
     if len({s.satnum for s,_,_ in sat_records})!=len(sat_records):raise ValueError("duplicate satellite ID")
+    sat_times,sat_scope=satellite_sample_times(start,end,len(sat_records)) if sat_records else ([], 'NO_LOCAL_TLES')
     path=Path(source)
     if path.suffix.lower() not in SUFFIXES:raise ValueError("discovery currently accepts ordinary raster photos only")
     # Native <=16MP or full decode of <=48MP followed by bounded resize.
@@ -93,7 +104,9 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         direction_tolerance_deg=tol,trials=trials,catalog=catalog.metadata,label_provenance=labels["provenance"] if labels else None,
         time_status="CALLER_WINDOW_UNVERIFIED",identity="NOT_ESTABLISHED",scientific_validity="NOT_ESTABLISHED",
         sampling_scope="DISCRETE_TIMES_NOT_CONTINUOUS_COVERAGE",seed_catalog_count=seed_limit,
-        full_reference_count=len(refs),focal_diagnostic=focal_diagnostic,astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
+        full_reference_count=len(refs),focal_diagnostic=focal_diagnostic,exposure_s=exposure,
+        satellite_sampling_scope=sat_scope,satellite_sample_utc=[t.isoformat() for t in sat_times],
+        satellite_max_sample_gap_s=max(((b-a).total_seconds() for a,b in zip(sat_times,sat_times[1:])),default=None),astronomy={k:v for k,v in initial.items() if k!="stars"},items=[])
     if len(passed)!=1:
         report["status"]="AMBIGUOUS_SCALE_HYPOTHESES" if passed else focal_diagnostic["status"] if focal_diagnostic is not None and focal_diagnostic["status"]!="FOCAL_PROPOSAL_ONLY" else "ALIGNMENT_UNRESOLVED"
         return image,report
@@ -104,9 +117,10 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
     def vectors(rows,ids):
         return np.asarray([horizontal_to_enu(rows[i]["azimuth_deg"],rows[i]["altitude_deg"]) for i in ids])
     fixed=vectors(by_id,train_ids)
-    snapshots=[]
-    for t in samples:
-        sky=predict(catalog,t,*coords,max_stars=5000,allow_prediction=allow_prediction)
+    from .catalog import Catalog
+    train_catalog=Catalog(tuple(s for s in catalog.stars if s.id in set(train_ids)),catalog.metadata)
+    def snapshot(t,full=True):
+        sky=predict(catalog if full else train_catalog,t,*coords,max_stars=5000,allow_prediction=allow_prediction)
         rows={r["id"]:r for r in sky["stars"]};world=vectors(rows,train_ids)
         u,_,vt=np.linalg.svd(world.T@fixed);d=np.eye(3);d[2,2]=1 if np.linalg.det(u@vt)>0 else -1
         matrix=u@d@vt@rotation
@@ -115,11 +129,19 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         # Optical axis below the horizon can still include stars. Direction
         # hint only constrains azimuth; undefined zenith azimuth is not a match.
         match=azimuth_deg is None or (az is not None and abs((az-azimuth_deg+180)%360-180)<=tol)
-        snapshots.append((t,matrix,center,match,rows))
+        return t,matrix,center,match,rows
+    snapshots=[snapshot(t) for t in samples]
+    coarse_by_time={x[0]:x for x in snapshots}
+    sat_snapshots=[coarse_by_time[t] if t in coarse_by_time else snapshot(t,False) for t in sat_times]
+    report['satellite_direction_samples']=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in sat_snapshots]
     report["direction_samples"]=[dict(utc=t.isoformat(),**center,compatible=ok) for t,_,center,ok,_ in snapshots]
     eligible=[x for x in snapshots if x[3]]
     if not eligible:
-        report["status"]="NO_COMPATIBLE_SAMPLED_DIRECTION";return image,report
+        # A fine satellite-time sample can satisfy a direction hint that the
+        # coarse stellar time grid missed. Obtain full star directions there.
+        fine=next((x for x in sat_snapshots if x[3]),None)
+        if fine is None:report["status"]="NO_COMPATIBLE_SAMPLED_DIRECTION";return image,report
+        eligible=[snapshot(fine[0])]
     report.update(status="CANDIDATE_LIST_AVAILABLE",model=dict(camera=asdict(camera),basis=basis),
         alignment=fit["solution"],reference_time_utc=middle.isoformat(),direction_sampling="COARSE_NOT_TIME_ESTIMATE")
     def pixel(row,matrix,require_horizon=True):
@@ -149,13 +171,34 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         for b in solar["bodies"]:
             key="BODY:"+b["name"];p=pixel(dict(b,status="PREDICTED"),matrix)
             moving.setdefault(key,dict(kind="BODY",name=b["name"].capitalize(),samples=[]))["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status="PREDICTED" if p else "OUTSIDE_SAMPLED_VIEW"))
-        for sat,digest,row in sat_records:
-            from .satellite import satellite_direction
+    for sat,digest,row in sat_records:
+        from .satellite import satellite_direction
+        key="SATELLITE:"+str(sat.satnum)
+        obj=moving[key]=dict(kind="SATELLITE",name=row["name"],samples=[],tle_sha256=digest,source=row["source"],sampling_scope=sat_scope,point_eligible=True)
+        for t,matrix,_,compatible,_ in sat_snapshots:
+            if not compatible:
+                obj["samples"].append(dict(utc=t.isoformat(),pixel_xy=None,status="DIRECTION_HINT_MISMATCH"));continue
             b=satellite_direction(sat,t,*coords,allow_prediction=allow_prediction);p=pixel(b,matrix)
-            key="SATELLITE:"+str(sat.satnum)
-            moving.setdefault(key,dict(kind="SATELLITE",name=row["name"],samples=[],tle_sha256=digest,source=row["source"]))["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status=b["status"] if p is None else "PREDICTED"))
+            status=b["status"] if b["status"]!="PREDICTED" else "PREDICTED" if p is not None else "OUTSIDE_SAMPLED_VIEW"
+            obj["samples"].append(dict(utc=t.isoformat(),pixel_xy=p,status=status,tle_age_days=b.get("tle_age_days"),iers_sha256=b.get("iers_sha256")))
+        if exposure is not None and sat_snapshots and sat_snapshots[0][3]:
+            # Caller midpoint and fixed camera during exposure assumed.
+            t,matrix,*_=sat_snapshots[0]
+            path=[]
+            for frac in (-.5,-.25,0,.25,.5):
+                b=satellite_direction(sat,t+timedelta(seconds=exposure*frac),*coords,allow_prediction=allow_prediction)
+                path.append(pixel(b,matrix))
+            obj["exposure_path_px"]=path if all(p is not None for p in path) else None
+            obj["point_eligible"]=obj["exposure_path_px"] is not None and max(hypot(p[0]-path[2][0],p[1]-path[2][1]) for p in path)<=2.5
     from .discovery_motion import associate_moving
     moving_items=associate_moving(items,moving,sources,stellar,sample_scope="EXACT_CALLER_TIME" if start==end else "UNKNOWN_TIME_WINDOW")
+    if exposure is not None and sat_records:
+        from .photo_streaks import extract_streaks
+        from .discovery_motion import associate_trails
+        line_extraction=extract_streaks(image)
+        associate_trails(moving_items,line_extraction,gate=5.)
+        report["line_extraction"]=line_extraction
+        report["exposure_assumption"]="CALLER_MIDPOINT_AND_FIXED_CAMERA_UNVERIFIED"
     groups={}
     for e in labels["segments"] if labels else []:
         if e["a"] in stellar and e["b"] in stellar:
@@ -188,4 +231,5 @@ def render_selection(image,report,keys):
         for a,b in item["segments"]:cv2.line(out,xy(a),xy(b),(255,180,0),2,cv2.LINE_AA)
         for p in item["points"]:cv2.circle(out,xy(p),8,(255,180,0),2)
         for p in item["detected_points"]:cv2.drawMarker(out,xy(p),(0,255,255),cv2.MARKER_CROSS,13,2)
+        for a,b in item.get("detected_segments",[]):cv2.line(out,xy(a),xy(b),(0,255,255),2,cv2.LINE_AA)
     return out

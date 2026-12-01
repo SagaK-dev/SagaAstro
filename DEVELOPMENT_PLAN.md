@@ -139,3 +139,5 @@ P0 discovery GUI and local HYG/Western importer implemented. Next measured scale
 P0 algorithm only: optimize seed search, distinguish sampled motion coincidence from exact-time candidate, explicit abstention. Continuous scale search and satellite temporal coverage remain open; actual data acceptance not yet established.
 
 P0 default continuous centered-pinhole focal proposal integrated. Remaining arbitrary distortion, dense actual sky catalog coverage, actual camera imagery and satellite window/trail uncertainty. UI deferred.
+
+P0 short-window satellite temporal sampling and explicit fixed-camera exposure trail association added. Broader than 120 s still coarse; real camera tests, independent labeled sky, catalog completeness and orbit timing uncertainty remain blockers. UI deferred.
