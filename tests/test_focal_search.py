@@ -51,8 +51,8 @@ class FocalTests(unittest.TestCase):
         from unittest.mock import patch
         from sagaastro.focal_search import resolve_competing_focal
         image,refs,index=self.fixture()
-        proposal=dict(focal_px=267.3)
-        report=dict(status="COMPETING_FOCAL_PROPOSALS",competitor_count=2,proposals=[proposal,dict(focal_px=280.)])
+        proposal=dict(focal_px=267.3,seed_pair_gate_passed=True)
+        report=dict(status="COMPETING_FOCAL_PROPOSALS",competitor_count=2,proposals=[proposal,dict(focal_px=280.,seed_pair_gate_passed=True)])
         def fit(status,n=3):
             return dict(diagnostic=status,training_matches=[{}]*6,withheld_matches=[{}]*n,seed=None)
         scenarios=[
@@ -90,3 +90,24 @@ class FocalTests(unittest.TestCase):
                 recover.assert_not_called()
         self.assertIsNone(choice)
         self.assertEqual(diagnostic["status"],"RADIAL_FOCAL_INITIALIZER_REJECTED")
+
+    def test_pair_inconsistent_rival_must_be_tested_and_cannot_win(self):
+        from unittest.mock import patch
+        from sagaastro.focal_search import resolve_competing_focal
+        image,refs,index=self.fixture()
+        report=dict(status="COMPETING_FOCAL_PROPOSALS",competitor_count=2,proposals=[
+            dict(focal_px=267.3,seed_pair_gate_passed=True),
+            dict(focal_px=280.,seed_pair_gate_passed=False,seed_pair_max_deg=.15)])
+        passed=dict(diagnostic="WITHHELD_RESIDUAL_GATE_PASS",training_matches=[{}]*6,
+            withheld_matches=[{}]*3,seed=None)
+        rejected=dict(passed,diagnostic="SEED_PIXEL_ASSOCIATION_CONFLICT")
+        for results,status in (([passed,rejected],"COMPETING_FOCAL_SELECTED"),
+            ([passed,passed],"COMPETING_FOCAL_EVALUATION_UNRESOLVED"),
+            ([rejected,passed],"COMPETING_FOCAL_EVALUATION_UNRESOLVED")):
+            with self.subTest(status=status):
+                with patch("sagaastro.photo_attitude.solve_photo_attitude",side_effect=results) as mock:
+                    choice,diagnostic,trials=resolve_competing_focal(image,index,refs,report,seed_catalog_limit=len(refs))
+                self.assertEqual(mock.call_count,2)
+                self.assertEqual(diagnostic["status"],status)
+                self.assertEqual(choice is not None,status=="COMPETING_FOCAL_SELECTED")
+                self.assertFalse(trials[1]["seed_pair_gate_passed"])

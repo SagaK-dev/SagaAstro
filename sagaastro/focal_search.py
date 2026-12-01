@@ -105,9 +105,14 @@ def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
             cam=rays(float(v[0]),points)
             return np.arccos(np.clip(np.sum(cam[i]*cam[j],axis=1),-1,1))-target
         fit=least_squares(residual,[f],bounds=([lo],[hi]),max_nfev=100)
-        if not fit.success or not lo<float(fit.x[0])<hi or np.max(np.abs(residual(fit.x)))>gate:return None
-        return pack(pairs,float(fit.x[0]),kind="REFINED_PINHOLE",
-            rms=float(np.degrees(np.sqrt(np.mean(residual(fit.x)**2)))))
+        if not fit.success or not lo<float(fit.x[0])<hi:return None
+        errors=residual(fit.x)
+        if not np.isfinite(errors).all():return None
+        proposal=pack(pairs,float(fit.x[0]),kind="REFINED_PINHOLE",
+            rms=float(np.degrees(np.sqrt(np.mean(errors**2)))))
+        proposal["seed_pair_max_deg"]=float(np.degrees(np.max(np.abs(errors))))
+        proposal["seed_pair_gate_passed"]=bool(np.max(np.abs(errors))<=gate)
+        return proposal
     rivals=[]
     for assignment,(_,scale) in ranked:
         if len(assignment)<len(pairs)-1:break
@@ -122,7 +127,7 @@ def estimate_focal(image,index,*,max_hypotheses=4096,include_competitors=False):
             return result("COMPETING_FOCAL_REFINEMENT_UNRESOLVED",competitor_count=len(rivals))
         return result("COMPETING_FOCAL_PROPOSALS",competitor_count=len(rivals),proposals=proposals)
     proposal=refine(pairs,f)
-    if proposal is None:
+    if proposal is None or not proposal["seed_pair_gate_passed"]:
         # A unique, sufficiently supported coarse pinhole assignment can
         # initialize a local radial fit. Never publish the coarse model.
         if include_competitors and len(pairs)>=6 and lo<f<hi:
@@ -159,11 +164,17 @@ def resolve_competing_focal(image,index,references,report,*,seed_catalog_limit):
         fit=solve_photo_attitude(image,camera,references,gate_px=2.,shared_index=index,
             seed_catalog_limit=seed_catalog_limit,_focal_proposal=p)
         status=fit["diagnostic"]
+        pair_gate=p["seed_pair_gate_passed"]
         trials.append(dict(focal_px=camera.focal_px,basis="COMPETING_PINHOLE_FOCAL_PROPOSAL",
             status=status,seed_catalog_count=seed_catalog_limit,
+            seed_pair_gate_passed=pair_gate,seed_pair_max_deg=p.get("seed_pair_max_deg"),
             training_matches=len(fit["training_matches"]),withheld_matches=len(fit["withheld_matches"]),
             seed=fit["seed"]))
-        if status=="WITHHELD_RESIDUAL_GATE_PASS":passed.append((camera,"COMPETING_PINHOLE_FOCAL_PROPOSAL",fit))
+        # A converged but pair-inconsistent rival can still be evaluated;
+        # its pixel-gate pass cannot publish a result or silently disappear.
+        if status=="WITHHELD_RESIDUAL_GATE_PASS":
+            if pair_gate:passed.append((camera,"COMPETING_PINHOLE_FOCAL_PROPOSAL",fit))
+            else:unresolved=True
         elif status not in rejection:unresolved=True
     diagnostic=dict(report,selection_trials=len(trials),passing_proposals=len(passed),
         holdout_used_for_model_selection=True,independent_validation="NOT_RUN")
