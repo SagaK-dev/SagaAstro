@@ -49,3 +49,34 @@ class ReviewTests(unittest.TestCase):
             self.assertGreaterEqual(s["policies"]["strict_candidates"]["by_kind"]["STAR"]["identity"]["fn"],1)
             r["photos"][0]["source_sha256"]="0"*64;labels.write_text(json.dumps(r))
             with self.assertRaises(ValueError):evaluate(cfg,out,labels)
+
+
+class PatternGeometryTests(unittest.TestCase):
+    def test_named_endpoints_order_and_wrong_identity(self):
+        def edge(a,b,xy,supported=None):
+            e=dict(a=a,b=b,points=xy)
+            if supported is not None:e["supported"]=supported
+            return e
+        key="CONSTELLATION:fixture"
+        t=[truth(key,[edge("a","b",[[20.5,20.5],[40.5,40.5]])],"PATTERN_EDGES")]
+        for edges,status,expected in [
+            ([edge("b","a",[[20,20],[10,10]],True)],"PATTERN_CANDIDATE",(1,0,0)),
+            ([edge("a","c",[[10,10],[20,20]],True)],"PATTERN_CANDIDATE",(0,1,1)),
+            ([edge("a","b",[[20,20],[10,10]],True)],"PATTERN_CANDIDATE",(0,1,1)),
+            ([edge("a","b",[[10,10],[20,20]],False)],"PREDICTED_PATTERN_ONLY",(1,0,0))]:
+            with self.subTest(status=status,expected=expected):
+                r=report([dict(key=key,kind="CONSTELLATION",status=status,pattern_edges=edges)])
+                s=score_photo(r,t,point_gate=3,line_gate=5,include_sampled=False)
+                m=s["reviewed_pattern_edges"][0]["metrics"]
+                self.assertEqual(tuple(m[k] for k in ("tp","fp","fn")),expected)
+                self.assertEqual(s["by_kind"]["CONSTELLATION"]["identity_and_position"]["tp"],
+                    int(expected==(1,0,0) and status=="PATTERN_CANDIDATE"))
+        s=score_photo(report([]),t,point_gate=3,line_gate=5,include_sampled=False)
+        self.assertEqual(s["reviewed_pattern_edges"][0]["metrics"]["fn"],1)
+        duplicate=t[0]["coordinates"]*2
+        with self.assertRaises(ValueError):
+            score_photo(report([]),[truth(key,duplicate,"PATTERN_EDGES")],point_gate=3,line_gate=5,include_sampled=False)
+    def test_duplicate_prediction_only_keys_rejected(self):
+        x=row("STAR:a","PREDICTED_ONLY")
+        with self.assertRaises(ValueError):
+            score_photo(report([x,x]),[],point_gate=3,line_gate=5,include_sampled=False)

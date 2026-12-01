@@ -239,7 +239,8 @@ def discover_photo(source,catalog,labels,*,latitude_deg,longitude_deg,height_m,s
         items.append(dict(key="CONSTELLATION:"+name,kind="CONSTELLATION",name=name,
             status="PATTERN_CANDIDATE" if supported else "PREDICTED_PATTERN_ONLY",
             points=[[stellar[i].x,stellar[i].y] for i in sorted(ids)],segments=[e[2] for e in edges],
-            detected_points=[],matched_star_count=len(ids&matched),supported_segment_count=supported))
+            detected_points=[],matched_star_count=len(ids&matched),supported_segment_count=supported,
+            pattern_edges=[dict(a=a,b=b,points=xy,supported=a in matched and b in matched) for a,b,xy in edges]))
     # Keep every supplied satellite in diagnostics, even if no sampled pass.
     # Only in-view solar bodies belong in the discovery list.
     report["moving_diagnostics"]=moving_items
