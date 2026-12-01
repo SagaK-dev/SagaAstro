@@ -107,18 +107,27 @@ def recover_radial(camera,fit,references,width,height,*,gate_px=2.):
             p=cam.ray_to_pixel(rot.T@np.asarray(horizontal_to_enu(r["azimuth_deg"],r["altitude_deg"])))
             if p is not None and 0<=p[0]<width and 0<=p[1]<height:predicted.append(PredictedPoint(r["id"],*p,r["azimuth_deg"],r["altitude_deg"]))
         return associate(sources,predicted,gate)["matches"]
-    rotation=np.asarray(seed["best"]["rotation_camera_to_enu"])
+    # Existing seed-only refit (if available) is a better starting pose.
+    rotation=np.asarray(fit["solution"]["rotation_camera_to_enu"] if fit.get("solution") else seed["best"]["rotation_camera_to_enu"])
     used={m["catalog_id"] for m in pairs}
     # Associate held-out identities using only the seed pose. A wider
     # provisional gate may yield no unique matches in dense fields.
-    withheld=[m for m in matched(camera,rotation,4.) if m["source_index"] in held_ids and m["catalog_id"] not in used]
+    provisional=matched(camera,rotation,4.)
+    # Expand training only with mutually unique seed-source matches; never
+    # add an identity that contradicts an original angular seed assignment.
+    source_ids={m["source_index"] for m in pairs}
+    for m in provisional:
+        if m["source_index"] in ids and m["source_index"] not in source_ids and m["catalog_id"] not in used:
+            pairs.append(m);source_ids.add(m["source_index"]);used.add(m["catalog_id"])
+    withheld=[m for m in provisional if m["source_index"] in held_ids and m["catalog_id"] not in used]
     if len(withheld)<3:return None,dict(status="INSUFFICIENT_RADIAL_WITHHELD")
     try:solution=refine_radial(camera,rotation,list(map(corr,pairs)),list(map(corr,withheld)),width,height)
     except ValueError as e:return None,dict(status="RADIAL_FIT_REJECTED",reason=str(e))
     if solution["diagnostic"]!="WITHHELD_RESIDUAL_GATE_PASS":return None,dict(status=solution["diagnostic"],solution=solution)
     refined=DistortedCamera(**solution["camera"]);rot=np.asarray(solution["rotation_camera_to_enu"])
     final={(m["source_index"],m["catalog_id"]) for m in matched(refined,rot,gate_px)}
-    if any((m["source_index"],m["catalog_id"]) not in final for m in pairs+withheld):return None,dict(status="RADIAL_FINAL_ASSOCIATION_CONFLICT",solution=solution)
+    preserved=fit["training_matches"]+fit["withheld_matches"] if fit["diagnostic"]=="WITHHELD_RESIDUAL_GATE_PASS" else []
+    if any((m["source_index"],m["catalog_id"]) not in final for m in pairs+withheld+preserved):return None,dict(status="RADIAL_FINAL_ASSOCIATION_CONFLICT",solution=solution)
     updated=dict(fit,solution=solution,diagnostic="WITHHELD_RESIDUAL_GATE_PASS",training_matches=pairs,withheld_matches=withheld,
         method="ORIENTATION_FREE_LOCAL_RADIAL_RECOVERY_V1")
     return (refined,updated),dict(status="WITHHELD_RESIDUAL_GATE_PASS",solution=solution)

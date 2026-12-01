@@ -160,3 +160,5 @@ Catalog stress benchmark uses actual HYG v4.1 coordinates (CC BY-SA 4.0), synthe
 Radial refinement tests added for signed k1, zero model, overlapping/incorrect withheld identities; new CI pending. No actual camera calibration or independent accuracy claim.
 
 Eight intended diverse searches with per-object localization, source hashes, misses and FP; CI pending.
+
+46622037729 diversity artifact 15472079986 ZIP SHA256 fdcb9532d3eeeda2a8f36bb64bf67ed0c049a8b21632c4b2796387984cc4a789 independently computed. 201 30deg known 24 TP/0 FN, unknown 0 TP/24 FN AMBIGUOUS_FOCAL_HYPOTHESES; 202 90deg 23 TP/1 FN each; 203 +.018 k1 50deg 24/24 each; 204 -.022 k1 70deg known 15 TP/9 FN, unknown 0 TP/24 FN FOCAL_REFINEMENT_UNRESOLVED. All FP=0. Four synthetic JPEGs twice, 133/192 repeated instances. Existing pinned gate passed. Radial trigger correction pending tests.

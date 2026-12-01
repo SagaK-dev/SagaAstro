@@ -153,3 +153,5 @@ P0 real-coordinate dense-catalog failure reproduced and corrected for two synthe
 P0 local radial recovery integrated conservatively; next broaden real-coordinate synthetic stress to varied fields, distorted images, actual photo labels, and inspect failures. No UI changes.
 
 Measure diversity and resolve specific failures; actual photo acceptance remains P0.
+
+Diversity revealed narrow unknown-FOV ambiguity and negative radial unknown-FOV failure. Refine accepted fixed models without discarding existing verified associations; next bounded competing focal hypotheses with separate withheld validation, unknown radial proposal and real photos.

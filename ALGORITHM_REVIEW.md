@@ -24,3 +24,5 @@ Remeasured same catalog+render conditions after dense-catalog repair: 94/96 true
 Next review: add bounded local k1 recovery, with seed-only parameter optimization, optimized zero-distortion comparison, spatial coverage, inverse-domain and final mutual-association checks. Not a general distorted-lens solver: initial unique seed required, withheld identities hypothesis-selected, fixed center, no tangential or higher terms. CI pending.
 
 Broader real-coordinate synthetic fields added; prior pinned regression remains mandatory. New diversity measurement is not independent observed accuracy; investigate failures before setting a threshold.
+
+Diversity first measurement 133/192 TP, 0 FP, 59 FN, all eight cases executed. Narrow unknown FOV ambiguous; negative-k1 unknown FOV refinement unresolved. Negative-k1 known FOV passed fixed pose but missed nine stars. Corrected radial refinement trigger to consider successful fixed pose and preserve all prior gate identities. Refined model still requires all seed/withheld mutual checks and improvement. Remeasurement pending; no real image acceptance.
