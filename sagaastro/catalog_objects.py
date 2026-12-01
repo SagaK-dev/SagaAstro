@@ -146,6 +146,16 @@ def benchmark(source,output):
         if any(r["status"]!="PREDICTED" for r in trail):raise ValueError("unavailable historical trail")
         run("iss-trail",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,305,target=sk,path_dirs=trail,exposure=15.)
         run("iss-absent",pacific,st,sd["azimuth_deg"],sd["altitude_deg"],60.,5.,306,target=sk,path_dirs=[sd],exposure=.01,with_object=False)
+        # Retain the original ambiguous fixture; add a fixed temporal offset,
+        # not a selection based on whether discovery happens to pass.
+        for offset,seed in ((20,308),(40,309),(60,310)):
+            t=st+timedelta(seconds=offset);d=satellite_direction(sat,t,**pacific)
+            if d["status"]!="PREDICTED" or d["altitude_deg"]<=15:raise ValueError("offset ISS fixture not above horizon")
+            run(f"iss-point-offset-{offset}s",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,seed,
+                target=sk,path_dirs=[d],exposure=.01)
+            if offset==40:
+                run("iss-absent-offset-40s",pacific,t,d["azimuth_deg"],d["altitude_deg"],60.,5.,311,
+                    target=sk,path_dirs=[d],exposure=.01,with_object=False)
         run("orion",japan,ot,center["azimuth_deg"],center["altitude_deg"],45.,-9.,307,pattern=True)
         result=dict(format_version=1,fixture="REAL_COORDINATE_SYNTHETIC_OBJECTS_NOT_OBSERVED_SKY",
             catalog_import=provenance,reference_url=HYG_URL,reference_revision=HYG_REVISION,
@@ -165,5 +175,6 @@ def main():
     print(json.dumps(dict(aggregates=r["aggregates"],cases=[dict(case=c["case"],status=c["status"],
         strict={k:v["identity_and_position"] for k,v in c["scores"]["strict"]["by_kind"].items()},
         sampled={k:v["identity_and_position"] for k,v in c["scores"]["including_sampled"]["by_kind"].items()},
-        edges=c["scores"]["strict"]["reviewed_pattern_edges"]) for c in r["cases"]]),indent=2))
+        edges=c["scores"]["strict"]["reviewed_pattern_edges"],
+        moving=[dict(key=m["key"],status=m["status"],point_diagnostics=m.get("point_association_diagnostics")) for m in c["moving"]]) for c in r["cases"]]),indent=2))
 if __name__=="__main__":main()

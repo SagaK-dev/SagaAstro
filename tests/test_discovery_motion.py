@@ -39,3 +39,27 @@ class MotionTests(unittest.TestCase):
         e["candidates"][0]["edge_touching"]=True
         a=satellite("a");associate_trails([a],e)
         self.assertEqual(a["status"],"NO_UNIQUE_LINE_CANDIDATE_NOT_NONDETECTION")
+
+
+    def test_diagnostics_distinguish_star_source_and_moving_conflicts(self):
+        s=[S(x=10,y=10,saturated=False),S(x=14,y=10,saturated=False)]
+        r=associate_moving([],{"a":obj(row(10)),"b":obj(row(14))},s,
+            {"HIP 1":S(x=10,y=11)},sample_scope="EXACT_CALLER_TIME")
+        d=r[0]["point_association_diagnostics"]
+        self.assertEqual(d["source_count"],2)
+        self.assertEqual(d["conflict_reasons"],["MULTIPLE_POINT_SOURCES","CATALOG_STAR_PROXIMITY","COMPETING_MOVING_OBJECT"])
+        self.assertEqual(d["sources"][0]["stellar_conflicts"]["nearest"],[dict(catalog_id="HIP 1",residual_px=1.)])
+        self.assertEqual(d["sources"][0]["other_moving_keys"],["b"])
+        self.assertEqual(r[0]["status"],"AMBIGUOUS_MOVING_ASSOCIATION")
+
+    def test_diagnostic_limits_do_not_change_ambiguity(self):
+        s=[S(x=10,y=10,saturated=False)]*20
+        stars={str(i):S(x=10,y=10) for i in range(12)}
+        r=associate_moving([],{"a":obj(row(10))},s,stars,sample_scope="EXACT_CALLER_TIME")[0]
+        d=r["point_association_diagnostics"]
+        self.assertEqual(d["source_count"],20)
+        self.assertEqual(len(d["sources"]),16)
+        self.assertTrue(d["sources_truncated"])
+        self.assertEqual(d["sources"][0]["stellar_conflicts"]["count"],12)
+        self.assertEqual(len(d["sources"][0]["stellar_conflicts"]["nearest"]),8)
+        self.assertEqual(r["status"],"AMBIGUOUS_MOVING_ASSOCIATION")

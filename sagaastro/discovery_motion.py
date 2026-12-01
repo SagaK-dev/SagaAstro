@@ -9,8 +9,9 @@ from math import hypot,isfinite
 def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
     if not isfinite(gate) or not 0<gate<=20:raise ValueError("invalid moving gate")
     # All plausible star positions compete, including saturated/unmatched stars.
-    star_pixels=[(p.x,p.y) for p in stellar.values()]
-    near_star={i for i,s in enumerate(sources) if any(hypot(s.x-x,s.y-y)<=gate for x,y in star_pixels)}
+    star_pixels=[(key,p.x,p.y) for key,p in stellar.items()]
+    # Compute detailed stellar conflicts only for actual moving-point hits.
+    # Keep counts for all rivals, but cap each displayed list at eight.
     forward={};back={}
     for key,obj in moving.items():
         hits={}
@@ -23,6 +24,12 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
                 if d<=gate:hits.setdefault(i,[]).append(dict(utc=sample["utc"],residual_px=d))
         forward[key]=hits
         for i in hits:back.setdefault(i,set()).add(key)
+    star_conflicts={}
+    for i in back:
+        s=sources[i]
+        rivals=sorted((hypot(s.x-x,s.y-y),key) for key,x,y in star_pixels
+                      if hypot(s.x-x,s.y-y)<=gate)
+        star_conflicts[i]=dict(count=len(rivals),nearest=[dict(catalog_id=k,residual_px=d) for d,k in rivals[:8]])
     for item in items:
         i=item.get("source_index")
         if i is not None and i in back:
@@ -31,13 +38,26 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
     for key,obj in moving.items():
         pts=[s["pixel_xy"] for s in obj["samples"] if s["pixel_xy"] is not None]
         hits=forward[key];status="SAMPLED_PREDICTION_ONLY";detected=[];match=None
+        evidence=[]
+        for i in sorted(hits):
+            evidence.append(dict(source_index=i,point=[sources[i].x,sources[i].y],
+                minimum_residual_px=min(x["residual_px"] for x in hits[i]),
+                stellar_conflicts=star_conflicts[i],
+                other_moving_keys=sorted(back[i]-{key})))
+        reasons=[]
+        if len(hits)>1:reasons.append("MULTIPLE_POINT_SOURCES")
+        if any(e["stellar_conflicts"]["count"] for e in evidence):reasons.append("CATALOG_STAR_PROXIMITY")
+        if any(e["other_moving_keys"] for e in evidence):reasons.append("COMPETING_MOVING_OBJECT")
+        diagnostics=dict(gate_px=gate,point_eligible=obj.get("point_eligible",True),
+            source_count=len(evidence),sources=evidence[:16],sources_truncated=len(evidence)>16,
+            conflict_reasons=reasons,policy="ALL_CATALOG_STARS_RETAINED")
         if not pts:status="NO_IN_VIEW_SAMPLE_NOT_NONDETECTION"
         elif not obj.get("point_eligible",True):status="EXPOSURE_PATH_UNRESOLVED"
         elif hits:
             if len(hits)!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
             else:
                 i=next(iter(hits))
-                if i in near_star or len(back[i])!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
+                if star_conflicts[i]["count"] or len(back[i])!=1:status="AMBIGUOUS_MOVING_ASSOCIATION"
                 elif sample_scope=="EXACT_CALLER_TIME":
                     status="GEOMETRIC_POINT_CANDIDATE";detected=[[sources[i].x,sources[i].y]]
                     match=dict(source_index=i,sampled_matches=hits[i])
@@ -47,7 +67,8 @@ def associate_moving(items,moving,sources,stellar,*,gate=5.,sample_scope):
                     status="SAMPLED_POINT_COINCIDENCE";detected=[[sources[i].x,sources[i].y]]
                     match=dict(source_index=i,sampled_matches=hits[i])
         result.append(dict(key=key,**obj,status=status,points=pts,segments=[],detected_points=detected,
-                           association=match,identity="NOT_ESTABLISHED",time_solution="NOT_ESTABLISHED"))
+                           association=match,point_association_diagnostics=diagnostics,
+                           identity="NOT_ESTABLISHED",time_solution="NOT_ESTABLISHED"))
     return result
 
 def associate_trails(items,extraction,*,gate=5.):

@@ -155,3 +155,5 @@ P0 verified f70021eb run 46624408211 catalog-stress job 142562220300 success: di
 P0: constellation raster chord geometry evaluation added, preserving endpoint catalog identities, source pixel mapping, explicit review scope and predicted-vs-supported distinction. Legacy identity-only labels remain compatible. New CI pending.
 
 P0 object benchmark added to catalog-stress CI: seven real-coordinate synthetic scenes covering visible planet, rough time, absent object, ISS point and trail, Orion named edge geometry. Measurements pending. Shared ephemeris/orbit generator models and artificial photometry; real-photo validation remains NOT_ESTABLISHED.
+
+ISS point audit: original artifact independently rehashed; ambiguity occurred after successful projection and exposure eligibility. Added explicit source/star/moving conflict reasons and additional fixed offset point/negative scenes. New measurements pending; no gate relaxation.
