@@ -121,3 +121,5 @@ Evidence-linked review template and archive coverage added. Independent real hum
 
 ## Current highest priority (user change)
 P0: multiple-photo specified-target search, including stars, solar-system bodies and artificial satellites. Other enhancements are subordinate. Implemented bounded offline prior-guided search, per-photo midpoint/exposure, local TLE SGP4 and conservative point/line association. Next full synthetic/independent coordinate regressions, desktop workflow, real photo acceptance, automatic plate solving and historical TLE provenance. Do not mark goal complete without actual labeled observations.
+
+P0 target search GUI, repeatable verification and synthetic/historical orbit tests added. Remaining P0 actual independent photo data and convenient typed configuration editor, real exposure/timing uncertainty and automatic per-photo plate solving. No goal completion claim until actual data acceptance.

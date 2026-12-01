@@ -64,6 +64,7 @@ def search(config_path,destination):
         p=(base/p).resolve(strict=True)
         if not p.is_relative_to(base):raise ValueError("input escapes config directory")
         p=_regular(p);key=p.relative_to(base).as_posix()
+        if p.stat().st_size>128*1024*1024:raise ValueError("input byte limit exceeded")
         with p.open("rb") as f:h=file_digest(f,"sha256").hexdigest()
         if key in inputs and inputs[key]!=h:raise ValueError("input changed")
         inputs[key]=h
@@ -104,12 +105,14 @@ def search(config_path,destination):
         if uid in ids:raise ValueError("duplicate target")
         ids.add(uid);targets.append(dict(key=uid,kind=kind,id=key,name=name))
     if not isinstance(cfg["photos"],list) or not 2<=len(cfg["photos"])<=16:raise ValueError("2–16 photographs required")
-    photos=[];seen=set();last=None
+    photos=[];seen=set();seen_hashes=set();last=None
     for item in cfg["photos"]:
         if not isinstance(item,dict) or set(item)!={"file","model","utc_mid","exposure_s","black","white"}:raise ValueError("photo needs path, model, midpoint UTC and exposure")
         path,model=locate(item["file"]),locate(item["model"]);t=_utc(item["utc_mid"])
         if path in seen or (last is not None and t<=last):raise ValueError("distinct photos in increasing UTC order required")
-        seen.add(path);last=t
+        digest=inputs[path.relative_to(base).as_posix()]
+        if digest in seen_hashes:raise ValueError("duplicate photo bytes")
+        seen.add(path);seen_hashes.add(digest);last=t
         exp=number(item["exposure_s"],.000001,30) if item["exposure_s"] is not None else None
         photos.append((item,path,model,t,exp))
     target_stars={x["id"] for x in targets if x["kind"]=="STAR"}
@@ -134,7 +137,7 @@ def search(config_path,destination):
         inverse=(lambda ray:np.asarray(fit["solution"]["rotation_camera_to_enu"]).T@ray) if good else orientation.enu_to_camera
         sources=fit["point_sources"];extraction=fit["extraction"];lines=extract_streaks(image) if satellites else None
         def proj(d):return project(camera,inverse,d,w,h)
-        stellar={s["id"]:dict(s,**{"status":"PREDICTED"}) for s in allstars}
+        stellar={s["id"]:dict(s,status="PREDICTED") for s in allstars}
         solar=solar_system(t,*coords,bodies=body_ids,allow_prediction=cfg["allow_prediction"]) if body_ids else None
         bodies={s["name"]:s for s in solar["bodies"]} if solar else {}
         reference_pixels=[p["pixel_xy"] for s in ref if (p:=proj(s))["pixel_xy"] is not None]
@@ -237,6 +240,8 @@ def verify_search(config_path,directory):
     try:
         if root.is_symlink() or not root.is_dir():raise ValueError("unsafe search root")
         report=_json(root/"search-report.json")
+        if report.get("format_version")!=1 or not isinstance(report.get("photos"),list) or not 2<=len(report["photos"])<=16:raise ValueError("invalid report envelope")
+        if {p.name for p in root.iterdir()}!={"search-report.json",*(f"photo-{i:03d}.png" for i in range(1,len(report["photos"])+1))}:raise ValueError("unexpected output files")
         for i,f in enumerate(report["photos"],1):
             o=f["overlay"];name=f"photo-{i:03d}.png"
             if o["file"]!=name:raise ValueError("overlay path mismatch")

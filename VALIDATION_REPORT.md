@@ -126,3 +126,5 @@ Classification evaluation regressions cover abstention/unknown truth, exact cove
 46593657875 completed 30/30; Ubuntu astronomy 142457355386 266 discovered/264 passed/2 optional skips, morphology and abstention tests passed. Added archived frame overlap, manifest hashes and blank label template rejection smoke; new CI pending.
 
 46594164811 completed success (previous classification). New multi-photo target search and satellite module pending dedicated tests; no empirical identity or accuracy claim.
+
+Target-search CI added: historical reference SGP4 subpoint/height, generated star/satellite point+trail and planet photos, GUI, missing UTC/duplicate photo and tamper rejection. New CI pending. Synthetic fixtures are not independent object identification.

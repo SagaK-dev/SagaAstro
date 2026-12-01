@@ -379,7 +379,8 @@ def run(db_path):
         from .photo_series_gui import PhotoSeriesWindow
         from .video_export_gui import VideoExportWindow
         from .catalog_gui import CatalogWindow
-        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow,CatalogWindow)) and w.pending for w in root.winfo_children()):
+        from .target_search_gui import TargetSearchWindow
+        if any(isinstance(w,(PhotoWindow,PhotoSeriesWindow,VideoExportWindow,CatalogWindow,TargetSearchWindow)) and w.pending for w in root.winfo_children()):
             messagebox.showinfo("Photo analysis active","Wait for local photo analysis to finish before closing.",parent=root);return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close_root)
@@ -395,6 +396,8 @@ def run(db_path):
                           ("Export", lambda: exchange_action("export")),
                           ("Backup", lambda: exchange_action("backup")), ("History", history)]:
         ttk.Button(tools, text=label, command=action).pack(side="left", padx=3)
+    from .target_search_gui import TargetSearchWindow
+    ttk.Button(root,text="Search targets in multiple photos (P0)",command=lambda:TargetSearchWindow(root)).pack(pady=6)
     obs = ttk.Frame(root)
     obs.pack(pady=(0,8))
     ttk.Button(obs,text="Observe camera",command=lambda:launch(True)).pack(side="left",padx=3)

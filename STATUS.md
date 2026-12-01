@@ -105,3 +105,5 @@ Added track-label agreement evaluation, conservative pending-gap context and his
 b25d54f run 46593657875 completed 30/30, Ubuntu astronomy 266 discovered/264 passed/2 optional skips. Added archived-frame overlap/manifest binding and blank review template, latest CI pending.
 
 P0 changed to multi-photo specified-target search. Added local TLE SGP4 direction and prior-guided per-image search/report; CI pending. Actual observations not validated.
+
+Added P0 desktop target search and dedicated historical TLE/reference and synthetic photo regression; CI pending. No actual sky acceptance.
