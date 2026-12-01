@@ -129,3 +129,5 @@ Experimental post-session candidate morphology: `python -m sagaastro.candidate_c
 Classification review: use history Classify tracks or CLI; `sagaastro.classification_evaluation` measures agreement on explicitly complete caller-reviewed existing tracks, not detection recall. See CLASSIFICATION.md.
 
 **P0 (user priority): specified-target search across multiple photographs.** `python -m sagaastro.target_search search.json output` for catalog stars, solar-system bodies and local TLE satellite geometric candidates. See TARGET_SEARCH.md. No confirmed identity.
+
+Desktop primary workflow: Search targets in multiple photos (P0) -> Build configuration -> add photos and specify UTC/model/exposure -> select target IDs/body/TLE -> save new config -> search and inspect annotations. See TARGET_SEARCH.md. Requires local catalog and models; not blind plate solving.

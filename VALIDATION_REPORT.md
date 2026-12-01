@@ -128,3 +128,5 @@ Classification evaluation regressions cover abstention/unknown truth, exact cove
 46594164811 completed success (previous classification). New multi-photo target search and satellite module pending dedicated tests; no empirical identity or accuracy claim.
 
 Target-search CI added: historical reference SGP4 subpoint/height, generated star/satellite point+trail and planet photos, GUI, missing UTC/duplicate photo and tamper rejection. New CI pending. Synthetic fixtures are not independent object identification.
+
+46595606750 target-search-smoke job 142463820205: 3/3 tests passed, TARGET_SEARCH_GUI_SMOKE_PASS. Synthetic stars and satellite in two frames each (point then line), body/star in two frames each, known historical ISS geodetic subpoint/height, stale/checksum rejection, duplicate/missing UTC and output tampering passed. Typed editor save/reload included in next GUI smoke; pending. No actual observed object identity established.

@@ -17,9 +17,11 @@ class TargetSearchWindow(tk.Toplevel):
             ttk.Label(row,text=label,width=16).pack(side="left");ttk.Entry(row,textvariable=var).pack(side="left",fill="x",expand=True)
             ttk.Button(row,text="Browse",command=lambda v=var,f=folder:self.choose(v,f)).pack(side="left",padx=4)
         tools=ttk.Frame(self);tools.pack(pady=4)
-        ttk.Button(tools,text="Create blank config from photos",command=self.create_config).pack(side="left",padx=3)
+        ttk.Button(tools,text="Build configuration",command=self.build_config).pack(side="left",padx=3)
+        ttk.Button(tools,text="Edit / save copy",command=lambda:self.build_config(edit=True)).pack(side="left",padx=3)
+        ttk.Button(tools,text="Blank JSON",command=self.create_config).pack(side="left",padx=3)
         self.run_button=ttk.Button(tools,text="Search targets",command=self.start);self.run_button.pack(side="left",padx=3)
-        ttk.Label(self,text="Edit the JSON to supply actual site, UTC midpoint, exposure, model, catalog and selected target IDs/TLE.").pack()
+        ttk.Label(self,text="Build or load a configuration with actual site, UTC midpoint, exposure, model, catalog and target IDs/TLE.").pack()
         self.table=ttk.Treeview(self,columns=("target","photo","status","feature"),show="headings",height=8)
         for col,label,width in (("target","Target",220),("photo","Photo",190),("status","Status",240),("feature","Feature",110)):
             self.table.heading(col,text=label);self.table.column(col,width=width)
@@ -31,6 +33,22 @@ class TargetSearchWindow(tk.Toplevel):
     def choose(self,var,folder):
         p=filedialog.askdirectory(parent=self) if folder else filedialog.askopenfilename(parent=self,filetypes=[("JSON","*.json")])
         if p:var.set(p)
+    def build_config(self,edit=False):
+        if self.pending:return
+        try:
+            from .target_config_gui import TargetConfigWindow
+            from .target_search import read_config
+            initial=None;source=None
+            if edit:
+                if not self.config.get().strip():raise ValueError("select existing configuration first")
+                source=Path(self.config.get()).resolve(strict=True);initial,_=read_config(source)
+            path=filedialog.asksaveasfilename(parent=self,defaultextension=".json",filetypes=[("JSON","*.json")],initialdir=str(source.parent) if source else None)
+            if not path:return
+            output=Path(path).resolve()
+            if output.exists():raise ValueError("choose a new configuration file, no overwrite")
+            if source is not None and source.parent!=output.parent:raise ValueError("save copy in same folder so relative paths are preserved")
+            TargetConfigWindow(self,output,self.config.set,initial)
+        except (ValueError,OSError,TypeError,KeyError,ImportError) as e:messagebox.showerror("Configuration",str(e),parent=self)
     def create_config(self):
         if self.pending:return
         files=filedialog.askopenfilenames(parent=self,title="Select 2–16 local photos in UTC order")

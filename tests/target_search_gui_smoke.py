@@ -8,7 +8,17 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         root=Path(d);config,_=fixture(root,"SATELLITE");window=tk.Tk();window.withdraw()
         try:
-            dialog=TargetSearchWindow(window);dialog.config.set(str(config));dialog.output.set(str(root));dialog.start()
+            dialog=TargetSearchWindow(window)
+            from sagaastro.target_config_gui import TargetConfigWindow,blank_config
+            from sagaastro.target_search import read_config
+            obj,_=read_config(config)
+            editor=TargetConfigWindow(dialog,root/"edited.json",dialog.config.set,obj)
+            # The actual typed editor can save a complete config without JSON editing.
+            assert editor.configuration()==obj
+            editor.save();window.update()
+            assert Path(dialog.config.get())==root/"edited.json"
+            assert read_config(dialog.config.get())[0]==obj
+            dialog.output.set(str(root));dialog.start()
             deadline=time.monotonic()+90
             while dialog.pending and time.monotonic()<deadline:window.update();time.sleep(.03)
             assert not dialog.pending and "CONSISTENT" in dialog.status.get(),dialog.status.get()
