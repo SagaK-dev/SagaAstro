@@ -1,7 +1,7 @@
 import tempfile,unittest,json
 from pathlib import Path
 from sagaastro.events import EventRecorder,EvidenceFrame,write_json
-from sagaastro.verify import verify_session
+from sagaastro.verify import verify_session,strict_json
 
 class VerifyTests(unittest.TestCase):
     def setUp(self):
@@ -48,3 +48,9 @@ class VerifyTests(unittest.TestCase):
         r["capture"]["queue_metrics"]["residence_bucket_counts"]=[0]*10
         p.write_text(json.dumps(r))
         self.assertIn("capture: queue metrics inconsistent",verify_session(self.root)["errors"])
+
+    def test_numeric_overflow_is_not_finite_json(self):
+        for value in ('1e999','-1e999'):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                strict_json('{"value":'+value+'}')
+        self.assertEqual(strict_json('{"value":1e308}')["value"],1e308)
