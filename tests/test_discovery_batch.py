@@ -19,6 +19,15 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(sat["candidate_photos"],[1,2],sat)
             self.assertEqual([x["status"] for x in sat["photo_status"]],["GEOMETRIC_POINT_CANDIDATE","GEOMETRIC_LINE_CANDIDATE"])
             self.assertEqual(verify_batch(cfg,out)["status"],"CONSISTENT")
+            # A JSON boolean equals integer 1 in Python, but it is not the
+            # same report field or producer output.
+            report_path=out/"search-report.json"
+            original=report_path.read_bytes()
+            for altered in (dict(r,format_version=True),dict(r,format_version=1.0)):
+                report_path.write_text(json.dumps(altered))
+                self.assertEqual(verify_batch(cfg,out)["status"],"INCONSISTENT")
+            report_path.write_bytes(original)
+
             # Existing exact point+trail fixture cannot establish a point-only
             # sequence; the optional report is covered by full reproduction.
             obj["satellite_sequence"]=dict(adjacent_gap_s=[[9,11]])

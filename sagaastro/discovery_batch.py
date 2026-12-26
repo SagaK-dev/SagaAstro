@@ -112,7 +112,11 @@ def verify_batch(configuration,output):
             p=root/f"photo-{i:03d}.png";o=row["overlay"]
             if o["file"]!=p.name or digest(p)!=o["sha256"] or p.stat().st_size!=o["bytes"]:raise ValueError("overlay mismatch")
         with tempfile.TemporaryDirectory() as d:
-            if run_batch(configuration,Path(d)/"recomputed")!=r:raise ValueError("report does not reproduce")
+            computed=run_batch(configuration,Path(d)/"recomputed")
+            # Python equates booleans, integers and equal floats. Compare
+            # canonical JSON instead so a different field type is detectable.
+            canonical=lambda value:json.dumps(value,ensure_ascii=False,allow_nan=False,sort_keys=True,separators=(",",":"))
+            if canonical(computed)!=canonical(r):raise ValueError("report does not reproduce")
         return dict(status="CONSISTENT",scientific_validity="NOT_ESTABLISHED")
     except (OSError,ValueError,TypeError,KeyError,AttributeError,ImportError) as e:
         return dict(status="INCONSISTENT",error=str(e))

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 import re
 
@@ -22,7 +23,11 @@ def strict_json(data):
             result[key]=value
         return result
     def invalid_constant(value):raise ValueError("nonfinite JSON constant")
-    return json.loads(data,object_pairs_hook=unique,parse_constant=invalid_constant)
+    def finite_float(value):
+        result=float(value)
+        if not isfinite(result):raise ValueError("nonfinite JSON number")
+        return result
+    return json.loads(data,object_pairs_hook=unique,parse_constant=invalid_constant,parse_float=finite_float)
 
 def _json(path):
     with _regular(path).open("rb") as f:
